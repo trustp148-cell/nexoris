@@ -98,7 +98,7 @@ async function startServer() {
     async (req: AuthRequest, res) => {
       const address = typeof req.body?.address === 'string' ? req.body.address.trim() : '';
       const chainIds = Array.isArray(req.body?.chainIds)
-        ? req.body.chainIds.map(Number).filter(Number.isInteger)
+        ? [...new Set(req.body.chainIds.slice(0, 10).map(Number).filter(Number.isInteger))]
         : [1, 8453, 137, 56];
 
       try {
