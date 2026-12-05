@@ -136,7 +136,7 @@ export function computeTradingAnalytics(
   startingCapital: string = '0',
 ): TradingAnalyticsSummary {
   const closed = trades
-    .filter((t) => t.status === 'closed' || t.status === 'partially_closed')
+    .filter((t) => t.status === 'closed')
     .sort((a, b) => (a.closedAt || a.openedAt).localeCompare(b.closedAt || b.openedAt));
 
   const openTrades = trades.filter((t) => t.status === 'open' || t.status === 'partially_closed');
