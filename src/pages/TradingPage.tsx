@@ -64,7 +64,7 @@ export const TradingPage: React.FC = () => {
   const [stopLoss, setStopLoss] = useState('');
   const [takeProfit, setTakeProfit] = useState('');
   const [positionSize, setPositionSize] = useState('0.10');
-  const [quoteToAccountRateInput, setQuoteToAccountRateInput] = useState('1');
+  const [quoteToAccountRateInput, setQuoteToAccountRateInput] = useState('');
   const [commission, setCommission] = useState('0');
   const [swap, setSwap] = useState('0');
   const [otherFees, setOtherFees] = useState('0');
@@ -779,12 +779,13 @@ export const TradingPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">Quote → Account FX Rate</label>
+              <label className="block text-xs font-medium mb-1">Quote → Account FX Rate (enter 1 if currencies match)</label>
               <input
                 type="number"
                 min="0.00000001"
                 step="any"
                 required
+                placeholder="e.g. 1.00"
                 value={quoteToAccountRateInput}
                 onChange={(e) => setQuoteToAccountRateInput(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
