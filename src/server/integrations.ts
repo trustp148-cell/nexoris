@@ -34,7 +34,7 @@ async function fetchBinanceReadOnly(apiKey: string, apiSecret: string, testnet?:
     {
       const permJson = (await permRes.json()) as Record<string, unknown>;
       permissions = permJson;
-      if (permJson.enableReading === false || permJson.enableWithdrawals !== false || permJson.enableSpotAndMarginTrading !== false) {
+      if (permJson.enableReading !== true || permJson.enableWithdrawals !== false || permJson.enableSpotAndMarginTrading !== false) {
         throw new Error('Security policy rejected key: Binance permissions could not be confirmed as read-only.');
       }
       if (permJson.enableWithdrawals === true) {
