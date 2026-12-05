@@ -636,7 +636,7 @@ export const ConnectionsPage: React.FC = () => {
           </div>
           <div>
             <label className="block text-xs font-medium mb-1">
-              {targetAcc?.currency || 'Account'} to {baseCurrency} conversion rate (1 if same currency)
+              {finAccounts.find((account) => account.id === (importFinAccountId || finAccounts[0]?.id))?.currency || 'Account'} to {baseCurrency} conversion rate (1 if same currency)
             </label>
             <input
               type="number"
@@ -644,7 +644,7 @@ export const ConnectionsPage: React.FC = () => {
               step="any"
               value={importFxRate}
               onChange={(e) => setImportFxRate(e.target.value)}
-              placeholder={targetAcc?.currency === baseCurrency ? '1' : 'Enter verified rate'}
+              placeholder={finAccounts.find((account) => account.id === (importFinAccountId || finAccounts[0]?.id))?.currency === baseCurrency ? '1' : 'Enter verified rate'}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
           </div>
