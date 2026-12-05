@@ -12,7 +12,7 @@ import {
 import type { LanguageCode, ThemeMode, UserPrivateProfile, UserWorkspace } from '../types/nexoris';
 
 interface AuthContextValue {
-  user: User | null;
+  user: SupabaseUser | null;
   authReady: boolean;
   workspace: UserWorkspace | null;
   privateProfile: UserPrivateProfile | null;
