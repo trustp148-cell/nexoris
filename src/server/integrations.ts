@@ -34,8 +34,20 @@ async function fetchBinanceReadOnly(apiKey: string, apiSecret: string, testnet?:
     {
       const permJson = (await permRes.json()) as Record<string, unknown>;
       permissions = permJson;
-      if (permJson.enableReading !== true || permJson.enableWithdrawals !== false || permJson.enableSpotAndMarginTrading !== false) {
-        throw new Error('Security policy rejected key: Binance permissions could not be confirmed as read-only.');
+      const tradingOrTransferPermissions = [
+        'enableWithdrawals',
+        'enableInternalTransfer',
+        'enableMargin',
+        'enableSpotAndMarginTrading',
+        'enableFutures',
+        'enableVanillaOptions',
+        'enablePortfolioMarginTrading',
+      ];
+      if (
+        permJson.enableReading !== true ||
+        tradingOrTransferPermissions.some((permission) => permJson[permission] !== false)
+      ) {
+        throw new Error('Security policy rejected key: Binance permissions could not be confirmed as strictly read-only.');
       }
     }
   }
@@ -100,7 +112,7 @@ async function fetchBybitReadOnly(apiKey: string, apiSecret: string, testnet?: b
   if (keyJson.retCode !== 0) {
     throw new Error(`Bybit rejected API key: ${keyJson.retMsg || 'Unknown error'}`);
   }
-  if (keyJson.result && keyJson.result.readOnly !== 1) {
+  if (!keyJson.result || keyJson.result.readOnly !== 1) {
     throw new Error(
       'Security policy rejected key: Bybit API key is not read-only. Create a read-only key before connecting.',
     );
