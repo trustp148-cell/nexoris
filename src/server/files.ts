@@ -142,6 +142,26 @@ export function registerFileRoutes(app: Express): void {
     }
   });
 
+  app.delete('/api/files', requireAuth, (req: AuthRequest, res: Response) => {
+    try {
+      const uid = req.user?.uid;
+      if (!uid) {
+        res.status(401).json({ error: 'Authentication required.' });
+        return;
+      }
+      const userDir = path.resolve(UPLOAD_ROOT, uid);
+      if (!userDir.startsWith(UPLOAD_ROOT + path.sep)) {
+        res.status(400).json({ error: 'Invalid storage path.' });
+        return;
+      }
+      fs.rmSync(userDir, { recursive: true, force: true });
+      res.json({ deleted: true });
+    } catch (err) {
+      recordServerError('files.deleteAll', err);
+      res.status(500).json({ error: 'Unable to delete uploaded files.' });
+    }
+  });
+
   app.delete('/api/files/:uid/:fileName', requireAuth, (req: AuthRequest, res: Response) => {
     try {
       const uid = String(req.params.uid || '');
