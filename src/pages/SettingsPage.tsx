@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { collection, deleteDoc, doc, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, writeBatch } from '../lib/firestore';
 import { Download, KeyRound, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
