@@ -85,6 +85,8 @@ export const SettingsPage: React.FC = () => {
         notificationPrefs: prefs,
       });
       setMsg('Workspace settings saved.');
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'Unable to save workspace settings.');
     } finally {
       setSaving(false);
     }
@@ -196,13 +198,25 @@ export const SettingsPage: React.FC = () => {
               <span>Upload Profile Photo</span>
               <input
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 className="hidden"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
-                  const up = await uploadUserFile(f);
-                  await updatePrivateProfile({ avatarUrl: up.filePath });
+                  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(f.type) || f.size > 5 * 1024 * 1024) {
+                    setMsg('Choose a PNG, JPEG, WebP, or GIF image up to 5 MB.');
+                    e.target.value = '';
+                    return;
+                  }
+                  try {
+                    const up = await uploadUserFile(f);
+                    await updatePrivateProfile({ avatarUrl: up.filePath });
+                    setMsg('Profile photo updated.');
+                  } catch (err) {
+                    setMsg(err instanceof Error ? err.message : 'Profile photo upload failed.');
+                  } finally {
+                    e.target.value = '';
+                  }
                 }}
               />
             </label>
@@ -320,7 +334,7 @@ export const SettingsPage: React.FC = () => {
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={() => void exportWorkspaceJson()}
+            onClick={() => void exportWorkspaceJson().catch((err) => setMsg(err instanceof Error ? err.message : 'Workspace export failed.'))}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700"
           >
             <Download className="w-3.5 h-3.5" />
@@ -328,7 +342,7 @@ export const SettingsPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => void exportTasksCsv()}
+            onClick={() => void exportTasksCsv().catch((err) => setMsg(err instanceof Error ? err.message : 'Task export failed.'))}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700"
           >
             <Download className="w-3.5 h-3.5" />
