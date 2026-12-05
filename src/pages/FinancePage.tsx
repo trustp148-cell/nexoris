@@ -89,13 +89,38 @@ export const FinancePage: React.FC = () => {
     [accounts],
   );
 
+  const accountRatesToBase = useMemo(() => {
+    const rates: Record<string, string> = { [baseCurrency]: '1' };
+    const datedTransactions = [...transactions]
+      .filter((tx) => !tx.isInternalTransfer && (tx.txType === 'income' || tx.txType === 'expense'))
+      .sort((a, b) => b.txDate.localeCompare(a.txDate));
+    for (const tx of datedTransactions) {
+      const rate = Number(tx.exchangeRateToBase);
+      if (!rates[tx.currency] && Number.isFinite(rate) && rate > 0) {
+        rates[tx.currency] = tx.exchangeRateToBase;
+      }
+    }
+    return rates;
+  }, [transactions, baseCurrency]);
+
+  const missingFxCurrencies = useMemo(
+    () => Array.from(new Set([
+      ...activeAccounts.map((account) => account.currency),
+      ...savingsGoals.map((goal) => goal.currency),
+    ].filter((currency) => currency !== baseCurrency && !accountRatesToBase[currency]))),
+    [activeAccounts, savingsGoals, accountRatesToBase, baseCurrency],
+  );
+
   const summary = useMemo(() => {
     const savedSum = savingsGoals.reduce(
-      (acc, sg) => addDecimal(acc, sg.currentSavedAmount || '0'),
+      (acc, sg) => addDecimal(
+        acc,
+        mulDecimal(sg.currentSavedAmount || '0', accountRatesToBase[sg.currency] ?? '1'),
+      ),
       '0',
     );
-    return computeFinanceSummary(activeAccounts, transactions, savedSum);
-  }, [activeAccounts, transactions, savingsGoals]);
+    return computeFinanceSummary(activeAccounts, transactions, savedSum, accountRatesToBase);
+  }, [activeAccounts, transactions, savingsGoals, accountRatesToBase]);
 
   const monthlyComparison = useMemo(() => {
     const map = new Map<string, { month: string; income: number; expense: number }>();
@@ -139,6 +164,12 @@ export const FinancePage: React.FC = () => {
     const acc = activeAccounts.find((a) => a.id === (txAccountId || activeAccounts[0]?.id));
     if (!acc) return;
 
+    const amountValue = Number(txAmount);
+    const fxValue = Number(txFxRate);
+    if (!Number.isFinite(amountValue) || amountValue <= 0 || !Number.isFinite(fxValue) || fxValue <= 0) {
+      window.alert('Enter an amount and exchange rate greater than zero.');
+      return;
+    }
     const baseAmt = computeBaseAmount(txAmount, txFxRate);
     const txId = newRecordId();
     const newBal = applyTransactionDeltaToBalance(acc.currentBalance, txModalOpen, txAmount);
@@ -180,6 +211,12 @@ export const FinancePage: React.FC = () => {
     const fromAcc = activeAccounts.find((a) => a.id === fromAccId);
     const toAcc = activeAccounts.find((a) => a.id === toAccId);
     if (!fromAcc || !toAcc || fromAcc.id === toAcc.id) return;
+    const amountValue = Number(transferAmt);
+    const fxValue = Number(transferFx);
+    if (!Number.isFinite(amountValue) || amountValue <= 0 || !Number.isFinite(fxValue) || fxValue <= 0) {
+      window.alert('Enter a transfer amount and exchange rate greater than zero.');
+      return;
+    }
 
     const transferId = newRecordId();
     const outId = newRecordId();
@@ -340,6 +377,11 @@ export const FinancePage: React.FC = () => {
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             Exact Decimal ledger · Internal transfers excluded from Income & Expenses · Base {baseCurrency}.
           </p>
+          {missingFxCurrencies.length > 0 && (
+            <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+              FX rate missing for {missingFxCurrencies.join(', ')}. Add an income or expense with a verified exchange rate before relying on converted balances.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">

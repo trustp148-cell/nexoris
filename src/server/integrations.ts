@@ -3,6 +3,19 @@ import { z } from 'zod';
 import { decryptSecretPayload, encryptSecretPayload } from './cryptoVault.ts';
 import { recordServerError } from './health.ts';
 
+const EXTERNAL_REQUEST_TIMEOUT_MS = 15_000;
+const nativeFetch = fetch;
+
+async function fetchExternal(
+  input: Parameters<typeof fetch>[0],
+  init: Parameters<typeof fetch>[1] = {},
+): ReturnType<typeof fetch> {
+  return nativeFetch(input, {
+    ...init,
+    signal: init?.signal ?? AbortSignal.timeout(EXTERNAL_REQUEST_TIMEOUT_MS),
+  });
+}
+
 export const exchangeVerifySchema = z.object({
   provider: z.enum(['binance', 'bybit']),
   apiKey: z.string().min(8).max(200),
@@ -25,21 +38,29 @@ async function fetchBinanceReadOnly(apiKey: string, apiSecret: string, testnet?:
   // Verify API permissions first when on mainnet
   let permissions: Record<string, unknown> = { readOnlyChecked: false };
   if (!testnet) {
-    const permRes = await fetch(`${base}/sapi/v1/account/apiRestrictions?${query}&signature=${signature}`, {
+    const permRes = await fetchExternal(`${base}/sapi/v1/account/apiRestrictions?${query}&signature=${signature}`, {
       headers: { 'X-MBX-APIKEY': apiKey },
     });
-    if (permRes.ok) {
+    if (!permRes.ok) {
+      throw new Error('Unable to verify Binance API restrictions. Sync is blocked until read-only permissions can be confirmed.');
+    }
+    {
       const permJson = (await permRes.json()) as Record<string, unknown>;
       permissions = permJson;
-      if (permJson.enableWithdrawals === true) {
-        throw new Error(
-          'Security policy rejected key: Binance API key has withdrawal permissions enabled. Please use a strictly read-only API key.',
-        );
-      }
-      if (permJson.enableSpotAndMarginTrading === true) {
-        throw new Error(
-          'Security policy rejected key: Binance API key has trading permissions enabled. Please create a read-only API key.',
-        );
+      const tradingOrTransferPermissions = [
+        'enableWithdrawals',
+        'enableInternalTransfer',
+        'enableMargin',
+        'enableSpotAndMarginTrading',
+        'enableFutures',
+        'enableVanillaOptions',
+        'enablePortfolioMarginTrading',
+      ];
+      if (
+        permJson.enableReading !== true ||
+        tradingOrTransferPermissions.some((permission) => permJson[permission] !== false)
+      ) {
+        throw new Error('Security policy rejected key: Binance permissions could not be confirmed as strictly read-only.');
       }
     }
   }
@@ -47,7 +68,7 @@ async function fetchBinanceReadOnly(apiKey: string, apiSecret: string, testnet?:
   const ts2 = Date.now();
   const q2 = `timestamp=${ts2}&recvWindow=5000`;
   const sig2 = crypto.createHmac('sha256', apiSecret).update(q2).digest('hex');
-  const acctRes = await fetch(`${base}/api/v3/account?${q2}&signature=${sig2}`, {
+  const acctRes = await fetchExternal(`${base}/api/v3/account?${q2}&signature=${sig2}`, {
     headers: { 'X-MBX-APIKEY': apiKey },
   });
 
@@ -82,7 +103,7 @@ async function fetchBybitReadOnly(apiKey: string, apiSecret: string, testnet?: b
 
   const ts1 = Date.now().toString();
   const sig1 = signBybit(ts1, '');
-  const keyInfoRes = await fetch(`${base}/v5/user/query-api`, {
+  const keyInfoRes = await fetchExternal(`${base}/v5/user/query-api`, {
     headers: {
       'X-BAPI-API-KEY': apiKey,
       'X-BAPI-SIGN': sig1,
@@ -104,7 +125,7 @@ async function fetchBybitReadOnly(apiKey: string, apiSecret: string, testnet?: b
   if (keyJson.retCode !== 0) {
     throw new Error(`Bybit rejected API key: ${keyJson.retMsg || 'Unknown error'}`);
   }
-  if (keyJson.result && keyJson.result.readOnly !== 1) {
+  if (!keyJson.result || keyJson.result.readOnly !== 1) {
     throw new Error(
       'Security policy rejected key: Bybit API key is not read-only. Create a read-only key before connecting.',
     );
@@ -113,7 +134,7 @@ async function fetchBybitReadOnly(apiKey: string, apiSecret: string, testnet?: b
   const ts2 = Date.now().toString();
   const q2 = 'accountType=UNIFIED';
   const sig2 = signBybit(ts2, q2);
-  const balRes = await fetch(`${base}/v5/account/wallet-balance?${q2}`, {
+  const balRes = await fetchExternal(`${base}/v5/account/wallet-balance?${q2}`, {
     headers: {
       'X-BAPI-API-KEY': apiKey,
       'X-BAPI-SIGN': sig2,
@@ -155,18 +176,19 @@ async function fetchBybitReadOnly(apiKey: string, apiSecret: string, testnet?: b
   return { permissions: keyJson.result ?? {}, balances };
 }
 
-export async function verifyAndEncryptExchange(input: z.infer<typeof exchangeVerifySchema>) {
+export async function verifyAndEncryptExchange(input: z.infer<typeof exchangeVerifySchema>, ownerUid: string) {
   try {
-    const result =
-      input.provider === 'binance'
-        ? await fetchBinanceReadOnly(input.apiKey, input.apiSecret, input.testnet)
-        : await fetchBybitReadOnly(input.apiKey, input.apiSecret, input.testnet);
-
+    // Fail fast when encryption is not configured; never make an exchange request first.
     const encryptedCredentials = encryptSecretPayload({
       apiKey: input.apiKey,
       apiSecret: input.apiSecret,
       testnet: input.testnet ? '1' : '0',
-    });
+    }, ownerUid);
+
+    const result =
+      input.provider === 'binance'
+        ? await fetchBinanceReadOnly(input.apiKey, input.apiSecret, input.testnet)
+        : await fetchBybitReadOnly(input.apiKey, input.apiSecret, input.testnet);
 
     const maskedKey = `${input.apiKey.slice(0, 4)}...${input.apiKey.slice(-4)}`;
     return {
@@ -182,10 +204,11 @@ export async function verifyAndEncryptExchange(input: z.infer<typeof exchangeVer
   }
 }
 
-export async function syncEncryptedExchange(input: z.infer<typeof exchangeSyncSchema>) {
+export async function syncEncryptedExchange(input: z.infer<typeof exchangeSyncSchema>, ownerUid: string) {
   try {
     const creds = decryptSecretPayload<{ apiKey: string; apiSecret: string; testnet?: string }>(
       input.encryptedCredentials,
+      ownerUid,
     );
     const isTestnet = input.testnet ?? creds.testnet === '1';
     const result =
@@ -254,7 +277,7 @@ const CHAIN_CONFIGS: Record<
 };
 
 async function rpcCall(rpcUrl: string, method: string, params: unknown[]): Promise<string> {
-  const res = await fetch(rpcUrl, {
+  const res = await fetchExternal(rpcUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
@@ -286,7 +309,7 @@ export async function queryEvmWalletBalances(address: string, chainIds: number[]
   let prices: Record<string, { usd?: number }> = {};
   try {
     const cgIds = Array.from(new Set(uniqueChains.map((c) => CHAIN_CONFIGS[c].coingeckoId))).join(',');
-    const priceRes = await fetch(
+    const priceRes = await fetchExternal(
       `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgIds)}&vs_currencies=usd`,
     );
     if (priceRes.ok) {

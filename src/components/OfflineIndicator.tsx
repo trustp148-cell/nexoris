@@ -22,7 +22,7 @@ export const OfflineIndicator: React.FC = () => {
   return (
     <div className="bg-amber-600 text-white text-xs font-medium px-4 py-1.5 flex items-center justify-center gap-2">
       <WifiOff className="w-3.5 h-3.5" />
-      <span>Offline mode — local cached data is visible; changes will sync when reconnected.</span>
+      <span>Connection unavailable. Previously loaded data may remain visible; changes may not sync until you reconnect.</span>
     </div>
   );
 };

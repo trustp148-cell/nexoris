@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, writeBatch } from 'firebase/firestore';
 import { Download, KeyRound, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ProtectedImage } from '../components/ProtectedImage';
-import { uploadUserFile } from '../lib/api';
+import { apiFetch, uploadUserFile } from '../lib/api';
 import { db, resetUserPassword, signOutUser } from '../lib/firebase';
 import type { LanguageCode, ThemeMode } from '../types/nexoris';
 
@@ -37,6 +37,14 @@ const EXPORT_COLLECTIONS = [
   'journalEntries',
   'failures',
   'calendarEvents',
+  'connectedAccounts',
+  'syncLogs',
+  'notifications',
+  'activityLogs',
+  'aiConversations',
+  'aiMessages',
+  'aiActionLogs',
+  'savingsContributions',
 ];
 
 export const SettingsPage: React.FC = () => {
@@ -77,6 +85,8 @@ export const SettingsPage: React.FC = () => {
         notificationPrefs: prefs,
       });
       setMsg('Workspace settings saved.');
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'Unable to save workspace settings.');
     } finally {
       setSaving(false);
     }
@@ -87,6 +97,7 @@ export const SettingsPage: React.FC = () => {
     const bundle: Record<string, unknown> = {
       exportedAt: new Date().toISOString(),
       workspace,
+      privateProfile,
       collections: {},
     };
     const cols: Record<string, unknown[]> = {};
@@ -125,16 +136,24 @@ export const SettingsPage: React.FC = () => {
   const handleDeleteWorkspace = async () => {
     if (!user) return;
     setDeleting(true);
+    setMsg(null);
     try {
       for (const colName of EXPORT_COLLECTIONS) {
         const snap = await getDocs(collection(db, 'users', user.uid, colName));
-        for (const d of snap.docs) {
-          await deleteDoc(d.ref);
+        for (let offset = 0; offset < snap.docs.length; offset += 450) {
+          const batch = writeBatch(db);
+          for (const record of snap.docs.slice(offset, offset + 450)) {
+            batch.delete(record.ref);
+          }
+          await batch.commit();
         }
       }
-      await deleteDoc(doc(db, 'users', user.uid, 'private', 'profile')).catch(() => {});
-      await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
+      await apiFetch<{ deleted: boolean }>('/api/files', { method: 'DELETE' });
+      await deleteDoc(doc(db, 'users', user.uid, 'private', 'profile'));
+      await deleteDoc(doc(db, 'users', user.uid));
       await signOutUser();
+    } catch (err) {
+      setMsg(err instanceof Error ? `Workspace deletion incomplete: ${err.message}` : 'Workspace deletion incomplete. Please retry.');
     } finally {
       setDeleting(false);
     }
@@ -179,13 +198,25 @@ export const SettingsPage: React.FC = () => {
               <span>Upload Profile Photo</span>
               <input
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 className="hidden"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
-                  const up = await uploadUserFile(f);
-                  await updatePrivateProfile({ avatarUrl: up.filePath });
+                  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(f.type) || f.size > 5 * 1024 * 1024) {
+                    setMsg('Choose a PNG, JPEG, WebP, or GIF image up to 5 MB.');
+                    e.target.value = '';
+                    return;
+                  }
+                  try {
+                    const up = await uploadUserFile(f);
+                    await updatePrivateProfile({ avatarUrl: up.filePath });
+                    setMsg('Profile photo updated.');
+                  } catch (err) {
+                    setMsg(err instanceof Error ? err.message : 'Profile photo upload failed.');
+                  } finally {
+                    e.target.value = '';
+                  }
                 }}
               />
             </label>
@@ -299,11 +330,11 @@ export const SettingsPage: React.FC = () => {
 
       {/* Data Export & Account Deletion */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-        <h2 className="text-base font-semibold">Data Portability & Account Deletion</h2>
+        <h2 className="text-base font-semibold">Workspace Data Portability & Deletion</h2>
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={() => void exportWorkspaceJson()}
+            onClick={() => void exportWorkspaceJson().catch((err) => setMsg(err instanceof Error ? err.message : 'Workspace export failed.'))}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700"
           >
             <Download className="w-3.5 h-3.5" />
@@ -311,7 +342,7 @@ export const SettingsPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => void exportTasksCsv()}
+            onClick={() => void exportTasksCsv().catch((err) => setMsg(err instanceof Error ? err.message : 'Task export failed.'))}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700"
           >
             <Download className="w-3.5 h-3.5" />
@@ -333,7 +364,7 @@ export const SettingsPage: React.FC = () => {
         onClose={() => setDeleteConfirmOpen(false)}
         onConfirm={() => void handleDeleteWorkspace()}
         title="Delete All Workspace Data"
-        message="This permanently purges your goals, tasks, habits, finance ledger, trading logs, learning notes, and journal entries from NEXORIS. This cannot be undone."
+        message="This permanently deletes all NEXORIS workspace records and uploaded files for this user, including finance, trading, learning, and journal data. It does not delete the Firebase sign-in account. This cannot be undone."
         confirmLabel="Purge & Sign Out"
         destructive
         busy={deleting}

@@ -7,7 +7,7 @@ import { newRecordId, useUserCollection } from '../hooks/useUserCollection';
 import { Modal } from '../components/Modal';
 import { db } from '../lib/firebase';
 import { uploadUserFile } from '../lib/api';
-import { addDecimal, subDecimal } from '../engines/finance';
+import { addDecimal, computeBaseAmount, subDecimal } from '../engines/finance';
 import {
   calculateTradePnl,
   computeTradingAnalytics,
@@ -22,11 +22,10 @@ import type {
   TradeItem,
   TradingAccountItem,
   TradingCashflowItem,
-  TransactionItem,
 } from '../types/nexoris';
 
 export const TradingPage: React.FC = () => {
-  const { user, timezone } = useAuth();
+  const { user, timezone, baseCurrency } = useAuth();
   const todayYmd = useMemo(() => getUserLocalDateString(new Date(), timezone), [timezone]);
 
   const { items: accounts, createItem: createTradingAccount, updateItem: updateTradingAccount } =
@@ -34,9 +33,9 @@ export const TradingPage: React.FC = () => {
   const { items: trades, createItem: createTrade } = useUserCollection<TradeItem>('trades', 500);
   const { items: cashflows } = useUserCollection<TradingCashflowItem>('tradingCashflows', 200);
   const { items: finAccounts } = useUserCollection<FinancialAccountItem>('financialAccounts', 100);
-  const { items: finTx } = useUserCollection<TransactionItem>('transactions', 400);
 
   const [tab, setTab] = useState<'dashboard' | 'live' | 'prop' | 'journal' | 'analytics'>('dashboard');
+  const [selectedAnalyticsCurrency, setSelectedAnalyticsCurrency] = useState('');
   const [accModalOpen, setAccModalOpen] = useState(false);
   const [tradeModalOpen, setTradeModalOpen] = useState(false);
   const [closeTradeTarget, setCloseTradeTarget] = useState<TradeItem | null>(null);
@@ -64,6 +63,7 @@ export const TradingPage: React.FC = () => {
   const [stopLoss, setStopLoss] = useState('');
   const [takeProfit, setTakeProfit] = useState('');
   const [positionSize, setPositionSize] = useState('0.10');
+  const [quoteToAccountRateInput, setQuoteToAccountRateInput] = useState('');
   const [commission, setCommission] = useState('0');
   const [swap, setSwap] = useState('0');
   const [otherFees, setOtherFees] = useState('0');
@@ -80,11 +80,29 @@ export const TradingPage: React.FC = () => {
   const [cfType, setCfType] = useState<'deposit' | 'withdrawal' | 'fee'>('withdrawal');
   const [cfAmount, setCfAmount] = useState('');
   const [cfFinAccountId, setCfFinAccountId] = useState('');
+  const [cfFinanceFxRate, setCfFinanceFxRate] = useState('');
 
+  // Never add P/L or starting capital across different account currencies.
+  // Analytics are scoped to one currency and can be switched when accounts differ.
+  const analyticsCurrencies = useMemo(
+    () => Array.from(new Set(accounts.map((account) => account.currency.toUpperCase()))).sort(),
+    [accounts],
+  );
+  const analyticsCurrency = analyticsCurrencies.includes(selectedAnalyticsCurrency)
+    ? selectedAnalyticsCurrency
+    : analyticsCurrencies[0] || 'USD';
   const analytics = useMemo(() => {
-    const startCap = accounts.reduce((sum, a) => sum + Number(a.startingBalance || 0), 0);
-    return computeTradingAnalytics(trades, startCap.toFixed(2));
-  }, [trades, accounts]);
+    const accountIds = new Set(
+      accounts
+        .filter((account) => account.currency.toUpperCase() === analyticsCurrency)
+        .map((account) => account.id),
+    );
+    const currencyTrades = trades.filter((trade) => accountIds.has(trade.tradingAccountId));
+    const startCap = accounts
+      .filter((account) => account.currency.toUpperCase() === analyticsCurrency)
+      .reduce((sum, account) => sum + Number(account.startingBalance || 0), 0);
+    return computeTradingAnalytics(currencyTrades, startCap.toFixed(2));
+  }, [trades, accounts, analyticsCurrency]);
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +138,11 @@ export const TradingPage: React.FC = () => {
     if (!acc) return;
 
     const spec = getDefaultInstrumentSpec(pair, assetCategory);
+    const quoteRate = Number(quoteToAccountRateInput);
+    if (!Number.isFinite(quoteRate) || quoteRate <= 0) {
+      window.alert('Enter a valid quote-currency to account-currency conversion rate greater than zero.');
+      return;
+    }
     const isClosed = Boolean(exitPrice.trim());
     let realizedPnl = '0.00';
     let outcome: TradeItem['outcome'] = 'open';
@@ -131,7 +154,7 @@ export const TradingPage: React.FC = () => {
         exitPrice,
         positionSize,
         contractSize: spec.contractSize,
-        quoteToAccountRate: '1',
+        quoteToAccountRate: quoteToAccountRateInput,
         commission,
         swap,
         otherFees,
@@ -154,7 +177,7 @@ export const TradingPage: React.FC = () => {
         positionSize,
         remainingSize: isClosed ? '0' : positionSize,
         contractSize: spec.contractSize,
-        quoteToAccountRate: '1',
+        quoteToAccountRate: quoteToAccountRateInput,
         commission: commission || '0',
         swap: swap || '0',
         otherFees: otherFees || '0',
@@ -198,9 +221,21 @@ export const TradingPage: React.FC = () => {
 
     const qty = Number(closeSize);
     const rem = Number(closeTradeTarget.remainingSize);
-    const closedSize = Math.min(rem, Math.max(0.0001, qty)).toString();
+    const originalSize = Number(closeTradeTarget.positionSize);
+    const exit = Number(closeExitPrice);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(rem) || rem <= 0 ||
+        !Number.isFinite(originalSize) || originalSize <= 0 ||
+        qty > rem + 1e-10 || !Number.isFinite(exit) || exit <= 0) {
+      window.alert('Enter a valid close size and exit price. Close size must be greater than zero and cannot exceed the remaining position.');
+      return;
+    }
+    const closedSize = Math.min(rem, qty).toString();
     const nextRemaining = Math.max(0, rem - Number(closedSize));
 
+    // Allocate stored trade costs in proportion to the size closed so partial exits
+    // do not silently omit commission, swap, or other fees.
+    const closeFraction = Number(closedSize) / originalSize;
+    const allocatedFee = (value?: string) => (Number(value || 0) * closeFraction).toFixed(8);
     const calc = calculateTradePnl({
       assetCategory: closeTradeTarget.assetCategory,
       direction: closeTradeTarget.direction,
@@ -209,9 +244,9 @@ export const TradingPage: React.FC = () => {
       positionSize: closedSize,
       contractSize: closeTradeTarget.contractSize,
       quoteToAccountRate: closeTradeTarget.quoteToAccountRate,
-      commission: '0',
-      swap: '0',
-      otherFees: '0',
+      commission: allocatedFee(closeTradeTarget.commission),
+      swap: allocatedFee(closeTradeTarget.swap),
+      otherFees: allocatedFee(closeTradeTarget.otherFees),
     });
 
     const newRealizedTotal = addDecimal(closeTradeTarget.realizedPnl, calc.netPnl);
@@ -244,9 +279,14 @@ export const TradingPage: React.FC = () => {
       updatedAt: serverTimestamp(),
     });
     const nextBal = addDecimal(acc.currentBalance, calc.netPnl);
+    const nextHighWaterMark =
+      Number(nextBal) > Number(acc.highWaterMark || acc.startingBalance)
+        ? nextBal
+        : acc.highWaterMark || acc.startingBalance;
     batch.update(doc(db, 'users', user.uid, 'tradingAccounts', acc.id), {
       currentBalance: Number(nextBal).toFixed(2),
       currentEquity: Number(nextBal).toFixed(2),
+      highWaterMark: Number(nextHighWaterMark).toFixed(2),
       updatedAt: serverTimestamp(),
     });
     await batch.commit();
@@ -262,21 +302,36 @@ export const TradingPage: React.FC = () => {
     const trAcc = accounts.find((a) => a.id === (cfAccountId || accounts[0]?.id));
     if (!trAcc) return;
 
+    const amountValue = Number(cfAmount);
+    if (!Number.isFinite(amountValue) || amountValue <= 0) {
+      window.alert('Enter a cashflow amount greater than zero.');
+      return;
+    }
+
     const cfId = newRecordId();
     const linkedFinAcc =
       cfType === 'withdrawal' && cfFinAccountId
         ? finAccounts.find((fa) => fa.id === cfFinAccountId)
         : undefined;
 
-    // Deduplication check before posting Trading Withdrawal -> Finance Income
-    const alreadySynced = linkedFinAcc
-      ? finTx.some((tx) => tx.linkedTradingWithdrawalId === cfId)
-      : false;
+    if (linkedFinAcc && linkedFinAcc.currency !== trAcc.currency) {
+      window.alert('The selected Finance account uses a different currency. Choose an account in the trading account currency or record the payout without linking it.');
+      return;
+    }
+    const financeFxRate = linkedFinAcc
+      ? linkedFinAcc.currency === baseCurrency && !cfFinanceFxRate.trim()
+        ? '1'
+        : cfFinanceFxRate.trim()
+      : '1';
+    if (linkedFinAcc && (!Number.isFinite(Number(financeFxRate)) || Number(financeFxRate) <= 0)) {
+      window.alert(`Enter a valid ${linkedFinAcc.currency} to ${baseCurrency} conversion rate.`);
+      return;
+    }
 
     const batch = writeBatch(db);
     let linkedTxId: string | undefined;
 
-    if (linkedFinAcc && !alreadySynced) {
+    if (linkedFinAcc) {
       linkedTxId = newRecordId();
       batch.set(doc(db, 'users', user.uid, 'transactions', linkedTxId), {
         userId: user.uid,
@@ -287,8 +342,8 @@ export const TradingPage: React.FC = () => {
         category: 'Trading Profit',
         amount: Number(cfAmount).toFixed(2),
         currency: linkedFinAcc.currency,
-        exchangeRateToBase: '1',
-        baseAmount: Number(cfAmount).toFixed(2),
+        exchangeRateToBase: financeFxRate,
+        baseAmount: computeBaseAmount(Number(cfAmount).toFixed(2), financeFxRate),
         txDate: todayYmd,
         isInternalTransfer: false,
         linkedTradingWithdrawalId: cfId,
@@ -392,15 +447,33 @@ export const TradingPage: React.FC = () => {
         ))}
       </div>
 
+      {analyticsCurrencies.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <label htmlFor="trading-analytics-currency" className="font-medium text-slate-500">
+            Analytics currency
+          </label>
+          <select
+            id="trading-analytics-currency"
+            value={analyticsCurrency}
+            onChange={(e) => setSelectedAnalyticsCurrency(e.target.value)}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+          >
+            {analyticsCurrencies.map((currency) => (
+              <option key={currency} value={currency}>{currency}</option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {tab === 'dashboard' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {[
-              { label: 'Net Realized P/L', val: analytics.netRealizedPnl },
+              { label: `Net Realized P/L (${analyticsCurrency})`, val: analytics.netRealizedPnl },
               { label: 'Win Rate', val: `${analytics.winRatePct}%` },
               { label: 'Profit Factor', val: String(analytics.profitFactor) },
               { label: 'Avg R:R', val: `${analytics.averageRR}R` },
-              { label: 'Max Drawdown', val: `${analytics.maxDrawdownPct}%` },
+              { label: `Max Drawdown (${analyticsCurrency})`, val: `${analytics.maxDrawdownPct}%` },
             ].map((k) => (
               <div
                 key={k.label}
@@ -559,7 +632,7 @@ export const TradingPage: React.FC = () => {
       {tab === 'analytics' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
-            <h2 className="text-base font-semibold">Performance by Instrument</h2>
+            <h2 className="text-base font-semibold">Performance by Instrument ({analyticsCurrency})</h2>
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={analytics.byInstrument}>
@@ -574,7 +647,7 @@ export const TradingPage: React.FC = () => {
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
-            <h2 className="text-base font-semibold">Performance by Strategy</h2>
+            <h2 className="text-base font-semibold">Performance by Strategy ({analyticsCurrency})</h2>
             {analytics.byStrategy.length === 0 ? (
               <p className="text-sm text-slate-500 py-8 text-center">No closed trades yet.</p>
             ) : (
@@ -764,6 +837,20 @@ export const TradingPage: React.FC = () => {
                 value={positionSize}
                 onChange={(e) => setPositionSize(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Quote → Account FX Rate (enter 1 if currencies match)</label>
+              <input
+                type="number"
+                min="0.00000001"
+                step="any"
+                required
+                placeholder="e.g. 1.00"
+                value={quoteToAccountRateInput}
+                onChange={(e) => setQuoteToAccountRateInput(e.target.value)}
+                className="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                aria-label="Quote currency to trading account currency conversion rate"
               />
             </div>
           </div>
@@ -994,6 +1081,23 @@ export const TradingPage: React.FC = () => {
                     </option>
                   ))}
               </select>
+            </div>
+          )}
+          {cfType === 'withdrawal' && cfFinAccountId && finAccounts.find((fa) => fa.id === cfFinAccountId)?.currency !== baseCurrency && (
+            <div>
+              <label className="block text-xs font-medium mb-1">
+                {finAccounts.find((fa) => fa.id === cfFinAccountId)?.currency} to {baseCurrency} rate
+              </label>
+              <input
+                type="number"
+                min="0.00000001"
+                step="any"
+                required
+                value={cfFinanceFxRate}
+                onChange={(e) => setCfFinanceFxRate(e.target.value)}
+                placeholder="Enter verified FX rate"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
             </div>
           )}
           <div className="flex justify-end gap-2 pt-2">

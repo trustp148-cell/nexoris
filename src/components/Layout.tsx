@@ -92,6 +92,9 @@ export const Layout: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-slate-900 focus:shadow-lg">
+        Skip to main content
+      </a>
       <OfflineIndicator />
 
       <div className="flex flex-1 min-h-0">
@@ -170,8 +173,10 @@ export const Layout: React.FC = () => {
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 md:hidden flex">
-            <div
-              className="fixed inset-0 bg-slate-950/60"
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              className="fixed inset-0 bg-slate-950/60 cursor-default"
               onClick={() => setMobileMenuOpen(false)}
             />
             <div className="relative w-68 max-w-[80vw] bg-white dark:bg-slate-900 h-full flex flex-col border-r border-slate-200 dark:border-slate-800 z-10">
@@ -313,7 +318,7 @@ export const Layout: React.FC = () => {
           </header>
 
           {/* Content Area */}
-          <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto pb-20 md:pb-8">
+          <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto pb-20 md:pb-8 outline-none">
             <Outlet />
           </main>
         </div>

@@ -7,7 +7,7 @@ import { newRecordId, useUserCollection } from '../hooks/useUserCollection';
 import { Modal } from '../components/Modal';
 import { apiFetch } from '../lib/api';
 import { db } from '../lib/firebase';
-import { applyTransactionDeltaToBalance } from '../engines/finance';
+import { applyTransactionDeltaToBalance, computeBaseAmount } from '../engines/finance';
 import type { ConnectedAccountItem, FinancialAccountItem } from '../types/nexoris';
 
 interface LocalCapability {
@@ -16,7 +16,7 @@ interface LocalCapability {
 }
 
 export const ConnectionsPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, baseCurrency } = useAuth();
   const {
     items: connections,
     createItem: createConnection,
@@ -51,7 +51,8 @@ export const ConnectionsPage: React.FC = () => {
 
   // Statement import state
   const [importFinAccountId, setImportFinAccountId] = useState('');
-  const [csvText, setCsvText] = useState('date,title,type,amount,category\n2026-12-01,Client Transfer,income,250.00,Business');
+  const [csvText, setCsvText] = useState('date,title,type,amount,category\n');
+  const [importFxRate, setImportFxRate] = useState('');
 
   useEffect(() => {
     if (!user?.emailVerified) return;
@@ -244,15 +245,26 @@ export const ConnectionsPage: React.FC = () => {
       .filter(Boolean);
     const dataLines = lines[0]?.toLowerCase().startsWith('date,') ? lines.slice(1) : lines;
 
+    const fxRate = targetAcc.currency === baseCurrency && !importFxRate.trim() ? '1' : importFxRate.trim();
+    if (!Number.isFinite(Number(fxRate)) || Number(fxRate) <= 0) {
+      setErrorMsg(`Enter a valid ${targetAcc.currency} to ${baseCurrency} exchange rate greater than zero.`);
+      return;
+    }
+    if (dataLines.length > 450) {
+      setErrorMsg('Import is limited to 450 rows at a time. Split the statement into smaller batches.');
+      return;
+    }
+
     const batch = writeBatch(db);
     let runningBal = targetAcc.currentBalance;
     let importedCount = 0;
 
     for (const line of dataLines) {
       const [dateStr, titleStr, typeStr, amtStr, catStr] = line.split(',').map((s) => s.trim());
-      if (!dateStr || !titleStr || !amtStr || Number.isNaN(Number(amtStr))) continue;
+      const amountValue = Number(amtStr);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '') || !titleStr || !Number.isFinite(amountValue) || amountValue <= 0) continue;
       const txType = typeStr?.toLowerCase() === 'expense' ? 'expense' : 'income';
-      const amtFixed = Number(amtStr).toFixed(2);
+      const amtFixed = amountValue.toFixed(2);
       const txId = newRecordId();
       batch.set(doc(db, 'users', user.uid, 'transactions', txId), {
         userId: user.uid,
@@ -262,8 +274,8 @@ export const ConnectionsPage: React.FC = () => {
         category: catStr || 'Statement Import',
         amount: amtFixed,
         currency: targetAcc.currency,
-        exchangeRateToBase: '1',
-        baseAmount: amtFixed,
+        exchangeRateToBase: fxRate,
+        baseAmount: computeBaseAmount(amtFixed, fxRate),
         txDate: dateStr,
         isInternalTransfer: false,
         createdAt: serverTimestamp(),
@@ -621,6 +633,20 @@ export const ConnectionsPage: React.FC = () => {
                 </option>
               ))}
             </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium mb-1">
+              {finAccounts.find((account) => account.id === (importFinAccountId || finAccounts[0]?.id))?.currency || 'Account'} to {baseCurrency} conversion rate (1 if same currency)
+            </label>
+            <input
+              type="number"
+              min="0.00000001"
+              step="any"
+              value={importFxRate}
+              onChange={(e) => setImportFxRate(e.target.value)}
+              placeholder={finAccounts.find((account) => account.id === (importFinAccountId || finAccounts[0]?.id))?.currency === baseCurrency ? '1' : 'Enter verified rate'}
+              className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+            />
           </div>
           <div>
             <label className="block text-xs font-medium mb-1">CSV Rows (date,title,type,amount,category)</label>

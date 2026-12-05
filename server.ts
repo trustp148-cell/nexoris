@@ -62,7 +62,7 @@ async function startServer() {
         return;
       }
       try {
-        const result = await verifyAndEncryptExchange(parsed.data);
+        const result = await verifyAndEncryptExchange(parsed.data, req.user!.uid);
         res.json(result);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Exchange verification failed.';
@@ -82,7 +82,7 @@ async function startServer() {
         return;
       }
       try {
-        const result = await syncEncryptedExchange(parsed.data);
+        const result = await syncEncryptedExchange(parsed.data, req.user!.uid);
         res.json(result);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Exchange sync failed.';
@@ -97,9 +97,16 @@ async function startServer() {
     integrationRateLimit,
     async (req: AuthRequest, res) => {
       const address = typeof req.body?.address === 'string' ? req.body.address.trim() : '';
-      const chainIds = Array.isArray(req.body?.chainIds)
-        ? req.body.chainIds.map(Number).filter(Number.isInteger)
-        : [1, 8453, 137, 56];
+      const chainIds: number[] = [];
+      const requestedChainIds: unknown = req.body?.chainIds;
+      if (Array.isArray(requestedChainIds)) {
+        for (const raw of requestedChainIds.slice(0, 10) as unknown[]) {
+          const parsed = Number(raw);
+          if (Number.isInteger(parsed)) chainIds.push(parsed);
+        }
+      } else {
+        chainIds.push(1, 8453, 137, 56);
+      }
 
       try {
         const balances = await queryEvmWalletBalances(address, chainIds);

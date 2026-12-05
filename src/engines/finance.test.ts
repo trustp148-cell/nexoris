@@ -94,3 +94,23 @@ test('decimal arithmetic and internal transfer exclusion work accurately', () =>
   assert.equal(summary.totalSavingsBase, '200.00');
   assert.equal(summary.availableBalanceBase, '1500.00');
 });
+
+
+test('finance summary converts account balances using explicit currency rates', () => {
+  const summary = computeFinanceSummary(
+    [{
+      id: 'eur-account',
+      name: 'Euro Account',
+      accountType: 'checking',
+      currency: 'EUR',
+      openingBalance: '0',
+      currentBalance: '100',
+      status: 'active',
+    }],
+    [],
+    '0',
+    { USD: '1', EUR: '1.1' },
+  );
+
+  assert.equal(summary.availableBalanceBase, '110.00');
+});
