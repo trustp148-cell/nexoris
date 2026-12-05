@@ -49,6 +49,19 @@ export function createRateLimiter(limit: number, windowMs: number) {
   return (req: AuthRequest, res: Response, next: NextFunction) => {
     const key = `${req.user?.uid ?? req.ip}:${req.path}`;
     const now = Date.now();
+
+    // Bound memory use on long-lived instances and discard expired buckets.
+    if (rateBuckets.size > 5000) {
+      for (const [bucketKey, bucket] of rateBuckets) {
+        if (now >= bucket.resetAt) rateBuckets.delete(bucketKey);
+      }
+      while (rateBuckets.size > 8000) {
+        const oldestKey = rateBuckets.keys().next().value;
+        if (!oldestKey) break;
+        rateBuckets.delete(oldestKey);
+      }
+    }
+
     const curr = rateBuckets.get(key);
     if (!curr || now >= curr.resetAt) {
       rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
