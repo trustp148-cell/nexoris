@@ -104,15 +104,19 @@ export const FinancePage: React.FC = () => {
   }, [transactions, baseCurrency]);
 
   const missingFxCurrencies = useMemo(
-    () => Array.from(new Set(activeAccounts
-      .filter((account) => account.currency !== baseCurrency && !accountRatesToBase[account.currency])
-      .map((account) => account.currency))),
-    [activeAccounts, accountRatesToBase, baseCurrency],
+    () => Array.from(new Set([
+      ...activeAccounts.map((account) => account.currency),
+      ...savingsGoals.map((goal) => goal.currency),
+    ].filter((currency) => currency !== baseCurrency && !accountRatesToBase[currency]))),
+    [activeAccounts, savingsGoals, accountRatesToBase, baseCurrency],
   );
 
   const summary = useMemo(() => {
     const savedSum = savingsGoals.reduce(
-      (acc, sg) => addDecimal(acc, sg.currentSavedAmount || '0'),
+      (acc, sg) => addDecimal(
+        acc,
+        mulDecimal(sg.currentSavedAmount || '0', accountRatesToBase[sg.currency] ?? '1'),
+      ),
       '0',
     );
     return computeFinanceSummary(activeAccounts, transactions, savedSum, accountRatesToBase);
