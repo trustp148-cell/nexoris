@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, setDoc, updateDoc } from '../lib/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserCollection } from '../hooks/useUserCollection';
 import { db } from '../lib/firebase';
