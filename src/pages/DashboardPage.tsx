@@ -156,6 +156,14 @@ export const DashboardPage: React.FC = () => {
     return computeTradingAnalytics(trades, cap.toFixed(2));
   }, [trades, tradingAccounts]);
 
+  const missingFinanceFxCurrencies = useMemo(
+    () => Array.from(new Set([
+      ...finAccounts.map((account) => account.currency),
+      ...savingsGoals.map((goal) => goal.currency),
+    ].filter((currency) => currency !== baseCurrency && !accountRatesToBase[currency]))),
+    [finAccounts, savingsGoals, baseCurrency, accountRatesToBase],
+  );
+
   const studyHoursThisMonth = useMemo(() => {
     const ym = todayYmd.slice(0, 7);
     const mins = studySessions
@@ -266,6 +274,11 @@ export const DashboardPage: React.FC = () => {
           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
             Net {financeSummary.netCashFlowBase} · Saved {financeSummary.totalSavingsBase}
           </div>
+          {missingFinanceFxCurrencies.length > 0 && (
+            <div role="status" className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+              FX rate missing: {missingFinanceFxCurrencies.join(', ')}
+            </div>
+          )}
         </div>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
