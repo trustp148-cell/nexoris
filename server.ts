@@ -3,10 +3,10 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
-import { createRateLimiter, requireAdmin, requireAuth, type AuthRequest } from './src/server/auth.ts';
+import { createRateLimiter, requireAuth, type AuthRequest } from './src/server/auth.ts';
 import { aiChatSchema, runAICoachTurn } from './src/server/aiCoach.ts';
-import { registerFileRoutes, UPLOAD_ROOT } from './src/server/files.ts';
-import { getHealthSnapshot, recordServerError } from './src/server/health.ts';
+import { registerFileRoutes } from './src/server/files.ts';
+import { recordServerError } from './src/server/health.ts';
 import {
   exchangeSyncSchema,
   exchangeVerifySchema,
@@ -27,11 +27,6 @@ async function startServer() {
   // Public basic ping
   app.get('/api/ping', (_req, res) => {
     res.json({ ok: true, service: 'NEXORIS' });
-  });
-
-  // Admin monitoring endpoint (never exposes other users' private data)
-  app.get('/api/admin/health', requireAuth, requireAdmin, (_req, res) => {
-    res.json(getHealthSnapshot(UPLOAD_ROOT));
   });
 
   // Authenticated AI Life & Fitness Coach endpoint

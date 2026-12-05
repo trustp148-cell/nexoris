@@ -439,6 +439,38 @@ export interface JournalEntryItem {
   aiGenerated: boolean;
 }
 
+export type FailureCategory =
+  | 'execution'
+  | 'goal'
+  | 'habit'
+  | 'trading'
+  | 'finance'
+  | 'learning'
+  | 'fitness'
+  | 'personal';
+
+export type FailureSeverity = 'minor' | 'moderate' | 'major' | 'critical';
+export type FailureStatus = 'open' | 'analyzing' | 'resolved';
+export type FailureLinkedModule = 'task' | 'goal' | 'habit' | 'trade' | 'prop_account' | 'manual';
+
+export interface FailureRecord {
+  id: string;
+  userId: string;
+  title: string;
+  category: FailureCategory;
+  severity: FailureSeverity;
+  status: FailureStatus;
+  occurredAt: string;
+  rootCause: string;
+  lessonLearned?: string;
+  preventionPlan?: string;
+  tags: string[];
+  linkedModule?: FailureLinkedModule;
+  linkedEntityId?: string;
+  resolvedAt?: string;
+  deletedAt?: string;
+}
+
 export interface CalendarEventItem {
   id: string;
   userId: string;

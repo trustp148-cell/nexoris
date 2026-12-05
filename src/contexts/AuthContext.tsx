@@ -16,7 +16,6 @@ interface AuthContextValue {
   workspace: UserWorkspace | null;
   privateProfile: UserPrivateProfile | null;
   workspaceLoading: boolean;
-  isAdmin: boolean;
   theme: ThemeMode;
   language: LanguageCode;
   timezone: string;
@@ -229,7 +228,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       workspace,
       privateProfile,
       workspaceLoading,
-      isAdmin: Boolean(user?.emailVerified && user.email?.toLowerCase() === 'trustp148@gmail.com'),
       theme: activeTheme,
       language: workspace?.language ?? 'en',
       timezone: workspace?.timezone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'),

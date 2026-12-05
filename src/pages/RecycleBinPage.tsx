@@ -4,6 +4,7 @@ import { RotateCcw, Trash2 } from 'lucide-react';
 import { useUserCollection } from '../hooks/useUserCollection';
 import type {
   ActivityLogItem,
+  FailureRecord,
   GoalRecord,
   HabitRecord,
   ProjectRecord,
@@ -24,12 +25,14 @@ export const RecycleBinPage: React.FC = () => {
     useUserCollection<HabitRecord>('habits', 150);
   const { items: resources, updateItem: updateResource, removeItem: deleteResource } =
     useUserCollection<ResourceItem>('resources', 200);
+  const { items: failures, updateItem: updateFailure, removeItem: deleteFailure } =
+    useUserCollection<FailureRecord>('failures', 200);
   const { items: activityLogs } = useUserCollection<ActivityLogItem>('activityLogs', 300);
 
   const deletedItems = useMemo(() => {
     const rows: Array<{
       id: string;
-      type: 'Goal' | 'Project' | 'Task' | 'Habit' | 'Resource';
+      type: 'Goal' | 'Project' | 'Task' | 'Habit' | 'Resource' | 'Failure';
       label: string;
       deletedAt: string;
       restore: () => Promise<void>;
@@ -96,9 +99,21 @@ export const RecycleBinPage: React.FC = () => {
           hardDelete: () => deleteResource(r.id),
         }),
       );
+    failures
+      .filter((f) => Boolean(f.deletedAt))
+      .forEach((f) =>
+        rows.push({
+          id: `f_${f.id}`,
+          type: 'Failure',
+          label: f.title,
+          deletedAt: f.deletedAt || '',
+          restore: () => updateFailure(f.id, { deletedAt: deleteField() as unknown as string }),
+          hardDelete: () => deleteFailure(f.id),
+        }),
+      );
 
     return rows.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
-  }, [goals, projects, tasks, habits, resources, updateGoal, deleteGoal, updateProject, deleteProject, updateTask, deleteTask, updateHabit, deleteHabit, updateResource, deleteResource]);
+  }, [goals, projects, tasks, habits, resources, failures, updateGoal, deleteGoal, updateProject, deleteProject, updateTask, deleteTask, updateHabit, deleteHabit, updateResource, deleteResource, updateFailure, deleteFailure]);
 
   return (
     <div className="space-y-6">

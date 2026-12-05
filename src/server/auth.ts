@@ -43,15 +43,6 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
   }
 }
 
-export function requireAdmin(req: AuthRequest, res: Response, next: NextFunction) {
-  const email = req.user?.email?.toLowerCase();
-  if (!email || !req.user?.email_verified || email !== 'trustp148@gmail.com') {
-    res.status(403).json({ error: 'Administrator privileges required.' });
-    return;
-  }
-  next();
-}
-
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 export function createRateLimiter(limit: number, windowMs: number) {

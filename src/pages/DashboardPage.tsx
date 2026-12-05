@@ -220,7 +220,10 @@ export const DashboardPage: React.FC = () => {
             {todayTasks.length} due · {overdueTasks.length} overdue
           </div>
           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-            {completedTasksCount} completed · {failedTasksCount} failed
+            {completedTasksCount} completed ·{' '}
+            <Link to="/failures" className="hover:underline text-rose-600 dark:text-rose-400 font-medium">
+              {failedTasksCount} failed
+            </Link>
           </div>
         </div>
 

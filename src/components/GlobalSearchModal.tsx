@@ -5,6 +5,7 @@ import { Modal } from './Modal';
 import { useUserCollection } from '../hooks/useUserCollection';
 import type {
   CourseItem,
+  FailureRecord,
   GoalMilestoneRecord,
   GoalRecord,
   HabitRecord,
@@ -32,7 +33,8 @@ type SearchModule =
   | 'trading'
   | 'learning'
   | 'resources'
-  | 'journal';
+  | 'journal'
+  | 'failures';
 
 interface SearchResultItem {
   id: string;
@@ -58,6 +60,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onCl
   const { items: notes } = useUserCollection<LearningNoteItem>('learningNotes', 100);
   const { items: resources } = useUserCollection<ResourceItem>('resources', 150);
   const { items: journal } = useUserCollection<JournalEntryItem>('journalEntries', 150);
+  const { items: failures } = useUserCollection<FailureRecord>('failures', 150);
 
   useEffect(() => {
     if (!open) setQueryText('');
@@ -223,6 +226,20 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onCl
         );
     }
 
+    if (moduleFilter === 'all' || moduleFilter === 'failures') {
+      failures
+        .filter((f) => !f.deletedAt && matches(f.title, f.rootCause, f.lessonLearned, f.preventionPlan, f.tags))
+        .forEach((f) =>
+          list.push({
+            id: `fail_${f.id}`,
+            module: 'failures',
+            title: f.title,
+            meta: `Failure · ${f.severity} · ${f.status} · ${f.occurredAt}`,
+            route: '/failures',
+          }),
+        );
+    }
+
     return list.slice(0, 40);
   }, [
     queryText,
@@ -238,6 +255,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onCl
     notes,
     resources,
     journal,
+    failures,
   ]);
 
   const modules: Array<{ id: SearchModule; label: string }> = [
@@ -251,6 +269,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onCl
     { id: 'learning', label: 'Learning' },
     { id: 'resources', label: 'Resources' },
     { id: 'journal', label: 'Journal' },
+    { id: 'failures', label: 'Failures' },
   ];
 
   return (

@@ -31,13 +31,6 @@ service cloud.firestore {
       return isVerified() && request.auth.uid == userId;
     }
 
-    function isAdmin() {
-      return isVerified() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'trustp148@gmail.com'
-      );
-    }
-
     function isValidStr(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
@@ -66,12 +59,6 @@ service cloud.firestore {
     // Connectivity probe
     match /test/{docId} {
       allow get: if isSignedIn() && isValidId(docId);
-    }
-
-    // Admin registry (read own admin status only)
-    match /admins/{adminUid} {
-      allow get: if isVerified() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
-      allow list, write: if false;
     }
 
     // Validation Blueprints
@@ -426,6 +413,25 @@ service cloud.firestore {
         data.aiGenerated is bool;
     }
 
+    function isValidFailure(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'category', 'severity', 'status', 'occurredAt', 'rootCause', 'tags', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'category', 'severity', 'status', 'occurredAt', 'rootCause', 'lessonLearned', 'preventionPlan', 'tags', 'linkedModule', 'linkedEntityId', 'resolvedAt', 'deletedAt', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.title, 1, 200) &&
+        data.category in ['execution', 'goal', 'habit', 'trading', 'finance', 'learning', 'fitness', 'personal'] &&
+        data.severity in ['minor', 'moderate', 'major', 'critical'] &&
+        data.status in ['open', 'analyzing', 'resolved'] &&
+        isValidStr(data.occurredAt, 4, 32) &&
+        isValidStr(data.rootCause, 1, 4000) &&
+        (!('lessonLearned' in data) || isValidStr(data.lessonLearned, 0, 4000)) &&
+        (!('preventionPlan' in data) || isValidStr(data.preventionPlan, 0, 4000)) &&
+        isValidTagList(data.tags, 20) &&
+        (!('linkedModule' in data) || data.linkedModule in ['task', 'goal', 'habit', 'trade', 'prop_account', 'manual']) &&
+        (!('linkedEntityId' in data) || isValidId(data.linkedEntityId)) &&
+        (!('resolvedAt' in data) || isValidStr(data.resolvedAt, 0, 40)) &&
+        (!('deletedAt' in data) || isValidStr(data.deletedAt, 0, 40));
+    }
+
     function isValidCalendarEvent(data, userId) {
       return data.keys().hasAll(['userId', 'title', 'eventType', 'startAt', 'endAt', 'allDay', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['userId', 'title', 'description', 'eventType', 'startAt', 'endAt', 'allDay', 'createdAt', 'updatedAt']) &&
@@ -777,6 +783,15 @@ service cloud.firestore {
         allow update: if isOwner(userId) && isValidId(entryId) && isValidJournalEntry(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['entryType', 'title', 'content', 'entryDate', 'mood', 'tags', 'attachments', 'updatedAt']);
         allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /failures/{failureId} {
+        allow get: if isOwner(userId) && isValidId(failureId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(failureId) && isValidFailure(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(failureId) && isValidFailure(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'severity', 'status', 'occurredAt', 'rootCause', 'lessonLearned', 'preventionPlan', 'tags', 'linkedModule', 'linkedEntityId', 'resolvedAt', 'deletedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(failureId);
       }
 
       match /calendarEvents/{eventId} {

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  AlertTriangle,
   BookOpen,
   Bot,
   Calendar,
@@ -21,7 +22,6 @@ import {
   Repeat,
   Search,
   Settings,
-  ShieldCheck,
   Sun,
   Target,
   Trash2,
@@ -41,7 +41,6 @@ interface NavItem {
   to: string;
   labelKey: TranslationKey;
   icon: React.ComponentType<{ className?: string }>;
-  adminOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -58,15 +57,15 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/fitness', labelKey: 'navFitness', icon: Dumbbell },
   { to: '/resources', labelKey: 'navResources', icon: Activity },
   { to: '/journal', labelKey: 'navJournal', icon: NotebookPen },
+  { to: '/failures', labelKey: 'navFailures', icon: AlertTriangle },
   { to: '/connections', labelKey: 'navConnections', icon: Link2 },
   { to: '/recycle-bin', labelKey: 'navRecycleBin', icon: Trash2 },
   { to: '/settings', labelKey: 'navSettings', icon: Settings },
-  { to: '/admin', labelKey: 'navAdmin', icon: ShieldCheck, adminOnly: true },
 ];
 
 export const Layout: React.FC = () => {
   const navigate = useNavigate();
-  const { workspace, isAdmin, language, setLanguageLocal, theme, setThemeLocal } = useAuth();
+  const { workspace, language, setLanguageLocal, theme, setThemeLocal } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -82,7 +81,7 @@ export const Layout: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const visibleNav = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const visibleNav = NAV_ITEMS;
 
   const cycleTheme = () => {
     const next = theme === 'light' ? 'dark' : theme === 'dark' ? 'system' : 'light';

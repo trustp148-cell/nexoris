@@ -53,8 +53,8 @@ const RecycleBinPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
-const AdminPage = lazy(() =>
-  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })),
+const FailuresPage = lazy(() =>
+  import('./pages/FailuresPage').then((m) => ({ default: m.FailuresPage })),
 );
 
 function LoadingScreen() {
@@ -110,7 +110,7 @@ export default function App() {
             <Route path="/connections" element={<ConnectionsPage />} />
             <Route path="/recycle-bin" element={<RecycleBinPage />} />
             <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/failures" element={<FailuresPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

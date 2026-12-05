@@ -35,6 +35,7 @@ const EXPORT_COLLECTIONS = [
   'bodyMeasurements',
   'resources',
   'journalEntries',
+  'failures',
   'calendarEvents',
 ];
 

@@ -571,6 +571,30 @@
       },
       "required": ["userId", "entryType", "title", "content", "entryDate", "tags", "aiGenerated", "createdAt", "updatedAt"]
     },
+    "FailureRecord": {
+      "title": "FailureRecord",
+      "description": "Structured failure log, root-cause post-mortem, and prevention plan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["execution", "goal", "habit", "trading", "finance", "learning", "fitness", "personal"] },
+        "severity": { "type": "string", "enum": ["minor", "moderate", "major", "critical"] },
+        "status": { "type": "string", "enum": ["open", "analyzing", "resolved"] },
+        "occurredAt": { "type": "string", "maxLength": 32 },
+        "rootCause": { "type": "string", "maxLength": 4000 },
+        "lessonLearned": { "type": "string", "maxLength": 4000 },
+        "preventionPlan": { "type": "string", "maxLength": 4000 },
+        "tags": { "type": "array" },
+        "linkedModule": { "type": "string", "enum": ["task", "goal", "habit", "trade", "prop_account", "manual"] },
+        "linkedEntityId": { "type": "string", "maxLength": 128 },
+        "resolvedAt": { "type": "string", "maxLength": 40 },
+        "deletedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "severity", "status", "occurredAt", "rootCause", "tags", "createdAt", "updatedAt"]
+    },
     "CalendarEvent": {
       "title": "CalendarEvent",
       "description": "User-scheduled personal event stored in UTC.",
@@ -771,6 +795,7 @@
     "/users/{userId}/bodyMeasurements/{measurementId}": { "schema": { "$ref": "#/entities/BodyMeasurement" }, "description": "Private body progress measurements" },
     "/users/{userId}/resources/{resourceId}": { "schema": { "$ref": "#/entities/ResourceItem" }, "description": "Personal resource library" },
     "/users/{userId}/journalEntries/{entryId}": { "schema": { "$ref": "#/entities/JournalEntry" }, "description": "Private journal and reviews" },
+    "/users/{userId}/failures/{failureId}": { "schema": { "$ref": "#/entities/FailureRecord" }, "description": "Structured failure logs and root-cause post-mortems" },
     "/users/{userId}/calendarEvents/{eventId}": { "schema": { "$ref": "#/entities/CalendarEvent" }, "description": "Scheduled calendar events" },
     "/users/{userId}/notifications/{notificationId}": { "schema": { "$ref": "#/entities/NotificationItem" }, "description": "Deduplicated notifications" },
     "/users/{userId}/activityLogs/{logId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Audit activity log" },
