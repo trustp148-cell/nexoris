@@ -53,11 +53,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     void testFirestoreConnection();
     const unsub = onAuthStateChanged(auth, (u) => {
+      // Never leave the previous account's private workspace visible during an account switch.
+      setWorkspace(null);
+      setPrivateProfile(null);
+      setWorkspaceLoading(Boolean(u?.emailVerified));
       setUser(u);
       setAuthReady(true);
-      if (!u) {
-        setWorkspace(null);
-        setPrivateProfile(null);
+      if (!u || !u.emailVerified) {
         setWorkspaceLoading(false);
       }
     });
