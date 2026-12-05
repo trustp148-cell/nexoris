@@ -330,7 +330,7 @@ export const SettingsPage: React.FC = () => {
 
       {/* Data Export & Account Deletion */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-        <h2 className="text-base font-semibold">Data Portability & Account Deletion</h2>
+        <h2 className="text-base font-semibold">Workspace Data Portability & Deletion</h2>
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
@@ -364,7 +364,7 @@ export const SettingsPage: React.FC = () => {
         onClose={() => setDeleteConfirmOpen(false)}
         onConfirm={() => void handleDeleteWorkspace()}
         title="Delete All Workspace Data"
-        message="This permanently purges your goals, tasks, habits, finance ledger, trading logs, learning notes, and journal entries from NEXORIS. This cannot be undone."
+        message="This permanently deletes all NEXORIS workspace records and uploaded files for this user, including finance, trading, learning, and journal data. It does not delete the Firebase sign-in account. This cannot be undone."
         confirmLabel="Purge & Sign Out"
         destructive
         busy={deleting}
