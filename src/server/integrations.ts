@@ -178,16 +178,17 @@ async function fetchBybitReadOnly(apiKey: string, apiSecret: string, testnet?: b
 
 export async function verifyAndEncryptExchange(input: z.infer<typeof exchangeVerifySchema>, ownerUid: string) {
   try {
-    const result =
-      input.provider === 'binance'
-        ? await fetchBinanceReadOnly(input.apiKey, input.apiSecret, input.testnet)
-        : await fetchBybitReadOnly(input.apiKey, input.apiSecret, input.testnet);
-
+    // Fail fast when encryption is not configured; never make an exchange request first.
     const encryptedCredentials = encryptSecretPayload({
       apiKey: input.apiKey,
       apiSecret: input.apiSecret,
       testnet: input.testnet ? '1' : '0',
     }, ownerUid);
+
+    const result =
+      input.provider === 'binance'
+        ? await fetchBinanceReadOnly(input.apiKey, input.apiSecret, input.testnet)
+        : await fetchBybitReadOnly(input.apiKey, input.apiSecret, input.testnet);
 
     const maskedKey = `${input.apiKey.slice(0, 4)}...${input.apiKey.slice(-4)}`;
     return {
