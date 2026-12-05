@@ -1,113 +1,58 @@
-import { initializeApp } from 'firebase/app';
-import {
-  GoogleAuthProvider,
-  createUserWithEmailAndPassword,
-  getAuth,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-} from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { onSupabaseAuthStateChanged, supabaseAuth, supabaseAuthClient, supabaseRequest } from './supabase';
+import type { SupabaseUser } from './supabase';
 
-const app = initializeApp(firebaseConfig);
-
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-
+// Compatibility exports keep existing NEXORIS modules stable while the data layer is migrated.
+export const db = {};
+export const auth = supabaseAuthClient;
 export const OperationType = {
-  CREATE: 'create',
-  UPDATE: 'update',
-  DELETE: 'delete',
-  LIST: 'list',
-  GET: 'get',
-  WRITE: 'write',
+  CREATE: 'create', UPDATE: 'update', DELETE: 'delete', LIST: 'list', GET: 'get', WRITE: 'write',
 } as const;
-
 export type OperationTypeValue = (typeof OperationType)[keyof typeof OperationType];
-
 export interface FirestoreErrorInfo {
   error: string;
   operationType: OperationTypeValue;
   path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: Array<{
-      providerId?: string | null;
-      email?: string | null;
-    }>;
-  };
+  authInfo: { userId?: string | null; email?: string | null; emailVerified?: boolean | null };
 }
-
-export function handleFirestoreError(
-  error: unknown,
-  operationType: OperationTypeValue,
-  path: string | null,
-): never {
-  const errInfo: FirestoreErrorInfo = {
+export function handleFirestoreError(error: unknown, operationType: OperationTypeValue, path: string | null): never {
+  const detail: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
     operationType,
     path,
+    authInfo: { userId: auth.currentUser?.uid, email: auth.currentUser?.email, emailVerified: auth.currentUser?.emailVerified },
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  console.error('Data Error:', JSON.stringify(detail));
+  throw new Error(JSON.stringify(detail));
 }
-
 export async function testFirestoreConnection(): Promise<boolean> {
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await supabaseRequest('/auth/v1/settings');
     return true;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration: client is offline.');
-      return false;
-    }
-    return true;
+    console.error('Supabase connection check failed:', error);
+    return false;
   }
 }
-
+export function onAuthStateChanged(_auth: unknown, callback: (user: SupabaseUser | null) => void) {
+  return onSupabaseAuthStateChanged(callback);
+}
 export async function signInWithGoogle() {
-  return signInWithPopup(auth, googleProvider);
+  return supabaseAuth.signInWithGoogle();
 }
-
 export async function signUpWithEmail(email: string, password: string) {
-  const cred = await createUserWithEmailAndPassword(auth, email, password);
-  await sendEmailVerification(cred.user);
-  return cred;
+  return supabaseAuth.signUp(email, password, window.location.origin);
 }
-
 export async function signInWithEmail(email: string, password: string) {
-  return signInWithEmailAndPassword(auth, email, password);
+  return supabaseAuth.signIn(email, password);
 }
-
 export async function resetUserPassword(email: string) {
-  return sendPasswordResetEmail(auth, email);
+  return supabaseAuth.resetPassword(email, window.location.origin);
 }
-
 export async function resendVerificationEmail() {
-  if (!auth.currentUser) throw new Error('No signed-in user.');
-  return sendEmailVerification(auth.currentUser);
+  const email = auth.currentUser?.email;
+  if (!email) throw new Error('No signed-in user.');
+  return supabaseAuth.resendVerificationEmail(email);
 }
-
 export async function signOutUser() {
-  return signOut(auth);
+  return supabaseAuth.signOut();
 }
