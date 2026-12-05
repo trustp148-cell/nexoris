@@ -97,9 +97,16 @@ async function startServer() {
     integrationRateLimit,
     async (req: AuthRequest, res) => {
       const address = typeof req.body?.address === 'string' ? req.body.address.trim() : '';
-      const chainIds = Array.isArray(req.body?.chainIds)
-        ? [...new Set(req.body.chainIds.slice(0, 10).map(Number).filter((value): value is number => Number.isInteger(value)))]
-        : [1, 8453, 137, 56];
+      const chainIds: number[] = [];
+      const requestedChainIds: unknown = req.body?.chainIds;
+      if (Array.isArray(requestedChainIds)) {
+        for (const raw of requestedChainIds.slice(0, 10) as unknown[]) {
+          const parsed = Number(raw);
+          if (Number.isInteger(parsed)) chainIds.push(parsed);
+        }
+      } else {
+        chainIds.push(1, 8453, 137, 56);
+      }
 
       try {
         const balances = await queryEvmWalletBalances(address, chainIds);
