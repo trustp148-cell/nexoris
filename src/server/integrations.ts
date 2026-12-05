@@ -37,16 +37,6 @@ async function fetchBinanceReadOnly(apiKey: string, apiSecret: string, testnet?:
       if (permJson.enableReading !== true || permJson.enableWithdrawals !== false || permJson.enableSpotAndMarginTrading !== false) {
         throw new Error('Security policy rejected key: Binance permissions could not be confirmed as read-only.');
       }
-      if (permJson.enableWithdrawals === true) {
-        throw new Error(
-          'Security policy rejected key: Binance API key has withdrawal permissions enabled. Please use a strictly read-only API key.',
-        );
-      }
-      if (permJson.enableSpotAndMarginTrading === true) {
-        throw new Error(
-          'Security policy rejected key: Binance API key has trading permissions enabled. Please create a read-only API key.',
-        );
-      }
     }
   }
 
