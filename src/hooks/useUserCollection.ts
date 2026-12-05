@@ -5,6 +5,7 @@ import {
   doc,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -84,9 +85,15 @@ export function useUserCollection<T extends { id: string }>(
       return;
     }
 
+    setItems([]);
     setLoading(true);
+    setError(null);
     const colPath = `users/${user.uid}/${collectionName}`;
-    const q = query(collection(db, 'users', user.uid, collectionName), limit(maxDocs));
+    const q = query(
+      collection(db, 'users', user.uid, collectionName),
+      orderBy('createdAt', 'desc'),
+      limit(maxDocs),
+    );
     const unsub = onSnapshot(
       q,
       (snap) => {
