@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, serverTimestamp, writeBatch } from '../lib/firestore';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Plus, Upload } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
