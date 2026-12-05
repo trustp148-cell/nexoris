@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, serverTimestamp, writeBatch } from '../lib/firestore';
 import { Link2, QrCode, RefreshCw, ShieldAlert, Upload } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { newRecordId, useUserCollection } from '../hooks/useUserCollection';
