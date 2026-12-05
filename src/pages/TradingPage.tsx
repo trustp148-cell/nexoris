@@ -198,7 +198,13 @@ export const TradingPage: React.FC = () => {
 
     const qty = Number(closeSize);
     const rem = Number(closeTradeTarget.remainingSize);
-    const closedSize = Math.min(rem, Math.max(0.0001, qty)).toString();
+    const exit = Number(closeExitPrice);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(rem) || rem <= 0 ||
+        qty > rem + 1e-10 || !Number.isFinite(exit) || exit <= 0) {
+      window.alert('Enter a valid close size and exit price. Close size must be greater than zero and cannot exceed the remaining position.');
+      return;
+    }
+    const closedSize = Math.min(rem, qty).toString();
     const nextRemaining = Math.max(0, rem - Number(closedSize));
 
     const calc = calculateTradePnl({
