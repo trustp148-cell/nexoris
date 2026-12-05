@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import type { SupabaseUser } from '../lib/supabase';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   OperationType,
@@ -7,6 +7,7 @@ import {
   db,
   handleFirestoreError,
   testFirestoreConnection,
+  onAuthStateChanged,
 } from '../lib/firebase';
 import type { LanguageCode, ThemeMode, UserPrivateProfile, UserWorkspace } from '../types/nexoris';
 
@@ -40,7 +41,7 @@ function applyThemeToDom(theme: ThemeMode) {
 const DEFAULT_THEME_KEY = 'nexoris_theme_pref';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<SupabaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [workspace, setWorkspace] = useState<UserWorkspace | null>(null);
   const [privateProfile, setPrivateProfile] = useState<UserPrivateProfile | null>(null);
