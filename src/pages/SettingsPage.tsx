@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, writeBatch } from 'firebase/firestore';
 import { Download, KeyRound, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ProtectedImage } from '../components/ProtectedImage';
-import { uploadUserFile } from '../lib/api';
+import { apiFetch, uploadUserFile } from '../lib/api';
 import { db, resetUserPassword, signOutUser } from '../lib/firebase';
 import type { LanguageCode, ThemeMode } from '../types/nexoris';
 
@@ -37,6 +37,14 @@ const EXPORT_COLLECTIONS = [
   'journalEntries',
   'failures',
   'calendarEvents',
+  'connectedAccounts',
+  'syncLogs',
+  'notifications',
+  'activityLogs',
+  'aiConversations',
+  'aiMessages',
+  'aiActionLogs',
+  'savingsContributions',
 ];
 
 export const SettingsPage: React.FC = () => {
@@ -87,6 +95,7 @@ export const SettingsPage: React.FC = () => {
     const bundle: Record<string, unknown> = {
       exportedAt: new Date().toISOString(),
       workspace,
+      privateProfile,
       collections: {},
     };
     const cols: Record<string, unknown[]> = {};
@@ -125,16 +134,24 @@ export const SettingsPage: React.FC = () => {
   const handleDeleteWorkspace = async () => {
     if (!user) return;
     setDeleting(true);
+    setMsg(null);
     try {
       for (const colName of EXPORT_COLLECTIONS) {
         const snap = await getDocs(collection(db, 'users', user.uid, colName));
-        for (const d of snap.docs) {
-          await deleteDoc(d.ref);
+        for (let offset = 0; offset < snap.docs.length; offset += 450) {
+          const batch = writeBatch(db);
+          for (const record of snap.docs.slice(offset, offset + 450)) {
+            batch.delete(record.ref);
+          }
+          await batch.commit();
         }
       }
-      await deleteDoc(doc(db, 'users', user.uid, 'private', 'profile')).catch(() => {});
-      await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
+      await apiFetch<{ deleted: boolean }>('/api/files', { method: 'DELETE' });
+      await deleteDoc(doc(db, 'users', user.uid, 'private', 'profile'));
+      await deleteDoc(doc(db, 'users', user.uid));
       await signOutUser();
+    } catch (err) {
+      setMsg(err instanceof Error ? `Workspace deletion incomplete: ${err.message}` : 'Workspace deletion incomplete. Please retry.');
     } finally {
       setDeleting(false);
     }
