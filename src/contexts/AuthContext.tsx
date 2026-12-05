@@ -99,7 +99,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             baseCurrency: 'USD',
             weekStartsOn: 1,
             onboardingCompleted: false,
-            aiModel: 'gemini-4-hydrogen',
+            aiModel: 'gpt-4.1-mini',
             aiConfirmMutations: true,
             notificationPrefs: {
               tasks: true,
