@@ -54,7 +54,7 @@ export const SettingsPage: React.FC = () => {
   const [timezone, setTimezone] = useState(workspace?.timezone || 'UTC');
   const [language, setLanguage] = useState<LanguageCode>(workspace?.language || 'en');
   const [baseCurrency, setBaseCurrency] = useState(workspace?.baseCurrency || 'USD');
-  const [aiModel, setAiModel] = useState(workspace?.aiModel || 'gemini-4-hydrogen');
+  const [aiModel, setAiModel] = useState(workspace?.aiModel || 'gpt-4.1-mini');
   const [prefs, setPrefs] = useState(
     workspace?.notificationPrefs ?? {
       tasks: true,
@@ -279,8 +279,8 @@ export const SettingsPage: React.FC = () => {
               onChange={(e) => setAiModel(e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             >
-              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Default)</option>
-              <option value="gemini-4-neon">Gemini 4 Neon (Fast)</option>
+              <option value="gpt-4.1-mini">GPT-4.1 mini (Default)</option>
+              <option value="gpt-4.1">GPT-4.1</option>
               <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite</option>
             </select>
           </div>
