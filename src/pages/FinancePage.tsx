@@ -139,6 +139,12 @@ export const FinancePage: React.FC = () => {
     const acc = activeAccounts.find((a) => a.id === (txAccountId || activeAccounts[0]?.id));
     if (!acc) return;
 
+    const amountValue = Number(txAmount);
+    const fxValue = Number(txFxRate);
+    if (!Number.isFinite(amountValue) || amountValue <= 0 || !Number.isFinite(fxValue) || fxValue <= 0) {
+      window.alert('Enter an amount and exchange rate greater than zero.');
+      return;
+    }
     const baseAmt = computeBaseAmount(txAmount, txFxRate);
     const txId = newRecordId();
     const newBal = applyTransactionDeltaToBalance(acc.currentBalance, txModalOpen, txAmount);
@@ -180,6 +186,12 @@ export const FinancePage: React.FC = () => {
     const fromAcc = activeAccounts.find((a) => a.id === fromAccId);
     const toAcc = activeAccounts.find((a) => a.id === toAccId);
     if (!fromAcc || !toAcc || fromAcc.id === toAcc.id) return;
+    const amountValue = Number(transferAmt);
+    const fxValue = Number(transferFx);
+    if (!Number.isFinite(amountValue) || amountValue <= 0 || !Number.isFinite(fxValue) || fxValue <= 0) {
+      window.alert('Enter a transfer amount and exchange rate greater than zero.');
+      return;
+    }
 
     const transferId = newRecordId();
     const outId = newRecordId();
