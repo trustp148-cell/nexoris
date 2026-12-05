@@ -3,6 +3,18 @@ import { z } from 'zod';
 import { decryptSecretPayload, encryptSecretPayload } from './cryptoVault.ts';
 import { recordServerError } from './health.ts';
 
+const EXTERNAL_REQUEST_TIMEOUT_MS = 15_000;
+
+async function fetchExternal(
+  input: Parameters<typeof fetch>[0],
+  init: Parameters<typeof fetch>[1] = {},
+): ReturnType<typeof fetch> {
+  return fetchExternal(input, {
+    ...init,
+    signal: init?.signal ?? AbortSignal.timeout(EXTERNAL_REQUEST_TIMEOUT_MS),
+  });
+}
+
 export const exchangeVerifySchema = z.object({
   provider: z.enum(['binance', 'bybit']),
   apiKey: z.string().min(8).max(200),
@@ -25,7 +37,7 @@ async function fetchBinanceReadOnly(apiKey: string, apiSecret: string, testnet?:
   // Verify API permissions first when on mainnet
   let permissions: Record<string, unknown> = { readOnlyChecked: false };
   if (!testnet) {
-    const permRes = await fetch(`${base}/sapi/v1/account/apiRestrictions?${query}&signature=${signature}`, {
+    const permRes = await fetchExternal(`${base}/sapi/v1/account/apiRestrictions?${query}&signature=${signature}`, {
       headers: { 'X-MBX-APIKEY': apiKey },
     });
     if (!permRes.ok) {
@@ -55,7 +67,7 @@ async function fetchBinanceReadOnly(apiKey: string, apiSecret: string, testnet?:
   const ts2 = Date.now();
   const q2 = `timestamp=${ts2}&recvWindow=5000`;
   const sig2 = crypto.createHmac('sha256', apiSecret).update(q2).digest('hex');
-  const acctRes = await fetch(`${base}/api/v3/account?${q2}&signature=${sig2}`, {
+  const acctRes = await fetchExternal(`${base}/api/v3/account?${q2}&signature=${sig2}`, {
     headers: { 'X-MBX-APIKEY': apiKey },
   });
 
@@ -90,7 +102,7 @@ async function fetchBybitReadOnly(apiKey: string, apiSecret: string, testnet?: b
 
   const ts1 = Date.now().toString();
   const sig1 = signBybit(ts1, '');
-  const keyInfoRes = await fetch(`${base}/v5/user/query-api`, {
+  const keyInfoRes = await fetchExternal(`${base}/v5/user/query-api`, {
     headers: {
       'X-BAPI-API-KEY': apiKey,
       'X-BAPI-SIGN': sig1,
@@ -121,7 +133,7 @@ async function fetchBybitReadOnly(apiKey: string, apiSecret: string, testnet?: b
   const ts2 = Date.now().toString();
   const q2 = 'accountType=UNIFIED';
   const sig2 = signBybit(ts2, q2);
-  const balRes = await fetch(`${base}/v5/account/wallet-balance?${q2}`, {
+  const balRes = await fetchExternal(`${base}/v5/account/wallet-balance?${q2}`, {
     headers: {
       'X-BAPI-API-KEY': apiKey,
       'X-BAPI-SIGN': sig2,
@@ -263,7 +275,7 @@ const CHAIN_CONFIGS: Record<
 };
 
 async function rpcCall(rpcUrl: string, method: string, params: unknown[]): Promise<string> {
-  const res = await fetch(rpcUrl, {
+  const res = await fetchExternal(rpcUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
@@ -295,7 +307,7 @@ export async function queryEvmWalletBalances(address: string, chainIds: number[]
   let prices: Record<string, { usd?: number }> = {};
   try {
     const cgIds = Array.from(new Set(uniqueChains.map((c) => CHAIN_CONFIGS[c].coingeckoId))).join(',');
-    const priceRes = await fetch(
+    const priceRes = await fetchExternal(
       `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cgIds)}&vs_currencies=usd`,
     );
     if (priceRes.ok) {
