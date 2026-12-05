@@ -13,7 +13,7 @@ import { Check, Plus, X as XIcon } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useUserCollection } from '../hooks/useUserCollection';
 import { t } from '../lib/i18n';
-import { computeFinanceSummary } from '../engines/finance';
+import { addDecimal, computeFinanceSummary, mulDecimal } from '../engines/finance';
 import {
   addDaysYmd,
   buildHabitLogDocId,
@@ -126,13 +126,30 @@ export const DashboardPage: React.FC = () => {
     return Number((sum / activeGoals.length).toFixed(1));
   }, [activeGoals]);
 
+  const accountRatesToBase = useMemo(() => {
+    const rates: Record<string, string> = { [baseCurrency]: '1' };
+    const datedTransactions = [...transactions]
+      .filter((tx) => !tx.isInternalTransfer && (tx.txType === 'income' || tx.txType === 'expense'))
+      .sort((a, b) => b.txDate.localeCompare(a.txDate));
+    for (const tx of datedTransactions) {
+      const rate = Number(tx.exchangeRateToBase);
+      if (!rates[tx.currency] && Number.isFinite(rate) && rate > 0) {
+        rates[tx.currency] = tx.exchangeRateToBase;
+      }
+    }
+    return rates;
+  }, [transactions, baseCurrency]);
+
   const financeSummary = useMemo(() => {
     const savedTotal = savingsGoals.reduce(
-      (acc, sg) => acc + Number(sg.currentSavedAmount || 0),
-      0,
+      (acc, sg) => addDecimal(
+        acc,
+        mulDecimal(sg.currentSavedAmount || '0', accountRatesToBase[sg.currency] ?? '1'),
+      ),
+      '0',
     );
-    return computeFinanceSummary(finAccounts, transactions, savedTotal.toFixed(2));
-  }, [finAccounts, transactions, savingsGoals]);
+    return computeFinanceSummary(finAccounts, transactions, savedTotal, accountRatesToBase);
+  }, [finAccounts, transactions, savingsGoals, accountRatesToBase]);
 
   const tradingSummary = useMemo(() => {
     const cap = tradingAccounts.reduce((acc, ta) => acc + Number(ta.startingBalance || 0), 0);
