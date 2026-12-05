@@ -22,7 +22,6 @@ import type {
   TradeItem,
   TradingAccountItem,
   TradingCashflowItem,
-  TransactionItem,
 } from '../types/nexoris';
 
 export const TradingPage: React.FC = () => {
@@ -34,7 +33,6 @@ export const TradingPage: React.FC = () => {
   const { items: trades, createItem: createTrade } = useUserCollection<TradeItem>('trades', 500);
   const { items: cashflows } = useUserCollection<TradingCashflowItem>('tradingCashflows', 200);
   const { items: finAccounts } = useUserCollection<FinancialAccountItem>('financialAccounts', 100);
-  const { items: finTx } = useUserCollection<TransactionItem>('transactions', 400);
 
   const [tab, setTab] = useState<'dashboard' | 'live' | 'prop' | 'journal' | 'analytics'>('dashboard');
   const [accModalOpen, setAccModalOpen] = useState(false);
