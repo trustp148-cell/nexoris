@@ -160,7 +160,7 @@ export const TradingPage: React.FC = () => {
         positionSize,
         remainingSize: isClosed ? '0' : positionSize,
         contractSize: spec.contractSize,
-        quoteToAccountRate: '1',
+        quoteToAccountRate: quoteToAccountRateInput,
         commission: commission || '0',
         swap: swap || '0',
         otherFees: otherFees || '0',
