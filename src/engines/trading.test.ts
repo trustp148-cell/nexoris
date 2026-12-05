@@ -116,3 +116,26 @@ test('trading analytics and prop firm drawdown calculate accurately from trade r
   assert.equal(prop.targetProgressPct, 50);
   assert.equal(prop.isBreached, false);
 });
+
+
+test('partially closed positions remain open and are excluded from completed-trade win rate', () => {
+  const analytics = computeTradingAnalytics([
+    {
+      id: 'partial-1',
+      pair: 'EURUSD',
+      assetCategory: 'forex',
+      status: 'partially_closed',
+      realizedPnl: '25',
+      unrealizedPnl: '5',
+      entryPrice: '1.1000',
+      outcome: 'open',
+      openedAt: '2026-12-03T08:00:00Z',
+    },
+  ], '1000');
+
+  assert.equal(analytics.totalClosedTrades, 0);
+  assert.equal(analytics.openTradesCount, 1);
+  assert.equal(analytics.winRatePct, 0);
+  assert.equal(analytics.unrealizedPnl, '5.00');
+  assert.equal(analytics.netRealizedPnl, '0.00');
+});
