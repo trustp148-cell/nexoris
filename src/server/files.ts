@@ -31,6 +31,24 @@ function isAllowedMime(mime: string): boolean {
   return ALLOWED_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix));
 }
 
+function detectRasterImageMime(filePath: string): string | null {
+  const header = Buffer.alloc(12);
+  let fd: number | null = null;
+  try {
+    fd = fs.openSync(filePath, 'r');
+    const bytesRead = fs.readSync(fd, header, 0, header.length, 0);
+    if (bytesRead >= 8 && header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+    if (bytesRead >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) return 'image/jpeg';
+    if (bytesRead >= 6 && ['GIF87a', 'GIF89a'].includes(header.toString('ascii', 0, 6))) return 'image/gif';
+    if (bytesRead >= 12 && header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+    return null;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) fs.closeSync(fd);
+  }
+}
+
 function safeUserDir(uid: string): string {
   if (!/^[a-zA-Z0-9_\-]{1,128}$/.test(uid)) {
     throw new Error('Invalid user identifier.');
@@ -85,7 +103,7 @@ const upload = multer({
   storage,
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (!isAllowedMime(file.mimetype)) {
+    if (!isAllowedMime(file.mimetype) || file.mimetype === 'image/svg+xml') {
       cb(new Error(`Unsupported file type: ${file.mimetype}`));
       return;
     }
@@ -131,11 +149,24 @@ export function registerFileRoutes(app: Express): void {
         res.status(404).json({ error: 'File not found.' });
         return;
       }
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      const imageMime = detectRasterImageMime(target);
       if (req.query.download === '1') {
         res.download(target, fileName);
         return;
       }
-      res.sendFile(target);
+      if (imageMime) {
+        res.sendFile(target, { headers: { 'Content-Type': imageMime } });
+        return;
+      }
+      // Treat non-raster uploads as downloads so user-controlled files cannot execute in the app origin.
+      res.sendFile(target, {
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${fileName}"`,
+          'Content-Security-Policy': "default-src 'none'; sandbox",
+        },
+      });
     } catch (err) {
       recordServerError('files.read', err);
       res.status(400).json({ error: 'Invalid file request.' });
