@@ -51,7 +51,7 @@ export const ConnectionsPage: React.FC = () => {
 
   // Statement import state
   const [importFinAccountId, setImportFinAccountId] = useState('');
-  const [csvText, setCsvText] = useState('date,title,type,amount,category\n2026-12-01,Client Transfer,income,250.00,Business');
+  const [csvText, setCsvText] = useState('date,title,type,amount,category\n');
   const [importFxRate, setImportFxRate] = useState('');
 
   useEffect(() => {
