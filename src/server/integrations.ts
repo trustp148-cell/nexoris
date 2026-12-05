@@ -28,9 +28,15 @@ async function fetchBinanceReadOnly(apiKey: string, apiSecret: string, testnet?:
     const permRes = await fetch(`${base}/sapi/v1/account/apiRestrictions?${query}&signature=${signature}`, {
       headers: { 'X-MBX-APIKEY': apiKey },
     });
-    if (permRes.ok) {
+    if (!permRes.ok) {
+      throw new Error('Unable to verify Binance API restrictions. Sync is blocked until read-only permissions can be confirmed.');
+    }
+    {
       const permJson = (await permRes.json()) as Record<string, unknown>;
       permissions = permJson;
+      if (permJson.enableReading === false || permJson.enableWithdrawals !== false || permJson.enableSpotAndMarginTrading !== false) {
+        throw new Error('Security policy rejected key: Binance permissions could not be confirmed as read-only.');
+      }
       if (permJson.enableWithdrawals === true) {
         throw new Error(
           'Security policy rejected key: Binance API key has withdrawal permissions enabled. Please use a strictly read-only API key.',
@@ -155,7 +161,7 @@ async function fetchBybitReadOnly(apiKey: string, apiSecret: string, testnet?: b
   return { permissions: keyJson.result ?? {}, balances };
 }
 
-export async function verifyAndEncryptExchange(input: z.infer<typeof exchangeVerifySchema>) {
+export async function verifyAndEncryptExchange(input: z.infer<typeof exchangeVerifySchema>, ownerUid: string) {
   try {
     const result =
       input.provider === 'binance'
@@ -166,7 +172,7 @@ export async function verifyAndEncryptExchange(input: z.infer<typeof exchangeVer
       apiKey: input.apiKey,
       apiSecret: input.apiSecret,
       testnet: input.testnet ? '1' : '0',
-    });
+    }, ownerUid);
 
     const maskedKey = `${input.apiKey.slice(0, 4)}...${input.apiKey.slice(-4)}`;
     return {
@@ -182,10 +188,11 @@ export async function verifyAndEncryptExchange(input: z.infer<typeof exchangeVer
   }
 }
 
-export async function syncEncryptedExchange(input: z.infer<typeof exchangeSyncSchema>) {
+export async function syncEncryptedExchange(input: z.infer<typeof exchangeSyncSchema>, ownerUid: string) {
   try {
     const creds = decryptSecretPayload<{ apiKey: string; apiSecret: string; testnet?: string }>(
       input.encryptedCredentials,
+      ownerUid,
     );
     const isTestnet = input.testnet ?? creds.testnet === '1';
     const result =
