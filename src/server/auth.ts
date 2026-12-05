@@ -30,7 +30,7 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
   }
 
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
+    const decoded = await adminAuth.verifyIdToken(token, true);
     if (!decoded.email_verified) {
       res.status(403).json({ error: 'Verified email required.' });
       return;
