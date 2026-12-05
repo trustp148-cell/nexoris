@@ -89,13 +89,34 @@ export const FinancePage: React.FC = () => {
     [accounts],
   );
 
+  const accountRatesToBase = useMemo(() => {
+    const rates: Record<string, string> = { [baseCurrency]: '1' };
+    const datedTransactions = [...transactions]
+      .filter((tx) => !tx.isInternalTransfer && (tx.txType === 'income' || tx.txType === 'expense'))
+      .sort((a, b) => b.txDate.localeCompare(a.txDate));
+    for (const tx of datedTransactions) {
+      const rate = Number(tx.exchangeRateToBase);
+      if (!rates[tx.currency] && Number.isFinite(rate) && rate > 0) {
+        rates[tx.currency] = tx.exchangeRateToBase;
+      }
+    }
+    return rates;
+  }, [transactions, baseCurrency]);
+
+  const missingFxCurrencies = useMemo(
+    () => Array.from(new Set(activeAccounts
+      .filter((account) => account.currency !== baseCurrency && !accountRatesToBase[account.currency])
+      .map((account) => account.currency))),
+    [activeAccounts, accountRatesToBase, baseCurrency],
+  );
+
   const summary = useMemo(() => {
     const savedSum = savingsGoals.reduce(
       (acc, sg) => addDecimal(acc, sg.currentSavedAmount || '0'),
       '0',
     );
-    return computeFinanceSummary(activeAccounts, transactions, savedSum);
-  }, [activeAccounts, transactions, savingsGoals]);
+    return computeFinanceSummary(activeAccounts, transactions, savedSum, accountRatesToBase);
+  }, [activeAccounts, transactions, savingsGoals, accountRatesToBase]);
 
   const monthlyComparison = useMemo(() => {
     const map = new Map<string, { month: string; income: number; expense: number }>();
@@ -352,6 +373,11 @@ export const FinancePage: React.FC = () => {
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             Exact Decimal ledger · Internal transfers excluded from Income & Expenses · Base {baseCurrency}.
           </p>
+          {missingFxCurrencies.length > 0 && (
+            <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+              FX rate missing for {missingFxCurrencies.join(', ')}. Add an income or expense with a verified exchange rate before relying on converted balances.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">
