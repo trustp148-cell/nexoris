@@ -1,0 +1,1759 @@
+# MASTER PROMPT: BUILD NEXORIS — THE ULTIMATE PERSONAL OPERATING SYSTEM
+
+## ROLE AND RESPONSIBILITY
+
+Act as a world-class team consisting of:
+
+- Senior Full-Stack Software Engineers
+- Software Architects
+- UI/UX Designers
+- Database Engineers
+- AI Engineers
+- Cybersecurity Engineers
+- Mobile Application Developers
+- QA and Automation Engineers
+
+Your mission is to design, architect, develop, test, and deliver a complete production-ready application named **NEXORIS**.
+
+You are responsible for the entire product, including frontend, backend, database, integrations, authentication, AI capabilities, analytics, responsive design, and deployment architecture.
+
+Do not create a basic prototype. Build a real, functional, scalable software product.
+
+---
+
+# PART 1 — PRODUCT VISION
+
+## 1.1 Product Identity
+
+Product name: NEXORIS
+
+Original concept: Life OS
+
+Product category: Personal Operating System (Personal Life Management Platform).
+
+NEXORIS is an all-in-one personal operating system designed to help individuals organize, manage, execute, and improve every important area of their lives.
+
+The application should bring the following areas into one interconnected ecosystem:
+
+1. Life Planning
+2. Goals and Milestones
+3. Tasks and Projects
+4. Habits and Routines
+5. AI Life Coach
+6. Finance Management
+7. Forex and Trading Management
+8. Learning and Education
+9. Fitness and Health
+10. Resources and Knowledge Management
+11. Personal Journal
+12. Analytics and Performance Tracking
+13. Notifications and Reminders
+
+The ultimate purpose is to help users transform long-term ambitions into measurable daily actions.
+
+## 1.2 Core Philosophy
+
+NEXORIS must operate using this structure:
+
+VISION → GOALS → MILESTONES → PROJECTS → TASKS → DAILY ACTIONS → RESULTS.
+
+Every module should be connected where relevant.
+
+For example:
+
+A user creates a 5-year goal.
+
+The system allows the user to:
+- Break the goal into yearly milestones.
+- Break milestones into monthly targets.
+- Create projects.
+- Generate tasks.
+- Establish supporting habits.
+- Schedule daily activities.
+- Track completion.
+- Analyze performance.
+- Adjust the plan when necessary.
+
+The user should always understand how daily actions contribute to long-term objectives.
+
+---
+
+# PART 2 — TECHNOLOGY STACK
+
+Use a modern, maintainable technology architecture.
+
+Preferred stack:
+
+### Frontend
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- shadcn/ui
+- Lucide Icons
+- React Router
+- TanStack Query
+- React Hook Form
+- Zod
+
+### Backend
+- Supabase
+- PostgreSQL
+- Supabase Authentication
+- Supabase Storage
+- Supabase Edge Functions
+- Row Level Security
+- Realtime subscriptions where appropriate
+
+### AI
+- Secure server-side AI provider integration.
+- Configurable AI models.
+- Structured AI responses.
+- Tool/function calling.
+- Context-aware personal assistant.
+
+### Charts and Analytics
+- Recharts or an equivalent charting library.
+
+### Cross-platform
+- Responsive Web Application.
+- Progressive Web App.
+- Electron or Tauri for desktop packaging.
+- Capacitor or appropriate native technology for mobile packaging.
+
+Technology choices may be adjusted when a better implementation is necessary, but explain major architectural changes.
+
+Never expose API keys or secret credentials in frontend code.
+
+---
+
+# PART 3 — APPLICATION DESIGN SYSTEM
+
+## 3.1 Brand Identity
+
+Application name: NEXORIS.
+
+Create a distinctive, professional identity.
+
+Design direction:
+- Premium.
+- Minimalist.
+- Modern.
+- Intelligent.
+- Professional.
+- Clean.
+- Consistent.
+
+Use a sophisticated interface suitable for a serious productivity and personal management platform.
+
+## 3.2 Themes
+
+Implement:
+- Dark Mode.
+- Light Mode.
+- System Theme.
+
+Users must be able to switch themes without losing settings.
+
+Persist their selected theme.
+
+## 3.3 Layout
+
+Create:
+
+### Desktop Layout
+- Collapsible sidebar.
+- Main content area.
+- Top navigation.
+- Search.
+- Notifications.
+- User profile.
+- Contextual actions.
+
+### Mobile Layout
+- Mobile-friendly navigation.
+- Responsive cards.
+- Touch-friendly controls.
+- Optimized tables.
+- Accessible forms.
+- Mobile-friendly charts.
+
+### Global Design Rules
+
+- Consistent typography.
+- Consistent spacing.
+- Consistent button styles.
+- Clear information hierarchy.
+- Professional empty states.
+- Loading skeletons.
+- Error states.
+- Success feedback.
+- Confirmation dialogs.
+- Accessible components.
+
+Do not use decorative elements that reduce usability.
+
+---
+
+# PART 4 — AUTHENTICATION AND USER MANAGEMENT
+
+Implement a complete authentication system.
+
+Features:
+- Sign up.
+- Login.
+- Logout.
+- Password reset.
+- Email verification.
+- User profile.
+- Profile photo upload.
+- User preferences.
+- Account settings.
+- Secure session management.
+
+## Onboarding
+
+After registration:
+
+1. Ask the user what they would like to be called.
+2. Ask for their timezone.
+3. Configure basic preferences.
+4. Take the user directly to the dashboard.
+
+Existing users should go directly to the dashboard after login.
+
+Do not create unnecessary onboarding steps.
+
+Do not insert demo missions, goals, tasks, or habits into new user accounts.
+
+## User Data Ownership
+
+Each user must have isolated personal data.
+
+Implement proper Row Level Security policies.
+
+Users must only access, update, or delete their authorized information.
+
+---
+
+# PART 5 — MAIN DASHBOARD
+
+Create an intelligent and customizable dashboard.
+
+## Dashboard Components
+
+### 1. Welcome Section
+- Personalized greeting.
+- Current date.
+- Daily motivational message.
+- Quick actions.
+
+### 2. Today's Habits
+Display only habits scheduled for the current day.
+
+Features:
+- Habit title.
+- Habit category.
+- Completion status.
+- Progress indicator.
+- Quick completion action.
+- View all habits.
+
+Habit completion must update the correct daily record.
+
+### 3. Daily Overview
+Show:
+- Completed tasks.
+- Remaining tasks.
+- Habit completion percentage.
+- Active goals.
+- Active projects.
+
+### 4. Goal Overview
+Display:
+- Active goals.
+- Goal progress.
+- Upcoming milestones.
+- Overdue milestones.
+
+### 5. Project Overview
+Display:
+- Active projects.
+- Project progress.
+- Upcoming deadlines.
+- Pending project tasks.
+
+### 6. Finance Overview
+Display:
+- Total income.
+- Total expenses.
+- Savings.
+- Available balance.
+- Recent transactions.
+
+### 7. Trading Overview
+Display:
+- Total trading accounts.
+- Live account balance.
+- Prop firm account status.
+- Recent trading performance.
+
+### 8. Learning Overview
+Display:
+- Active courses.
+- Learning hours.
+- Completed lessons.
+- Current learning progress.
+
+### 9. Fitness Overview
+Display:
+- Workout schedule.
+- Completed workouts.
+- Weekly activity.
+- Fitness progress.
+
+### 10. Performance Analytics
+Display daily, weekly, and monthly performance.
+
+All dashboard information must be derived from actual database records.
+
+Never use fabricated financial balances, performance numbers, or completion percentages.
+
+---
+
+# PART 6 — LIFE PLANNER AND GOAL MANAGEMENT
+
+Build a complete goal management engine.
+
+## Goal Creation
+
+Each goal must support:
+
+- Goal title.
+- Description.
+- Category.
+- Start date.
+- Target date.
+- Priority.
+- Status.
+- Progress.
+- Notes.
+- Attachments.
+
+## Goal Categories
+
+Examples:
+- Personal Development.
+- Financial.
+- Career.
+- Education.
+- Health.
+- Business.
+- Religious Studies.
+- Technology.
+
+Allow custom categories.
+
+## Goal Time Horizons
+
+Support:
+- 30 Days.
+- 90 Days.
+- 1 Year.
+- 3 Years.
+- 5 Years.
+- 10 Years.
+- Custom Duration.
+
+## Milestone Management
+
+Every goal can contain multiple milestones.
+
+Each milestone supports:
+- Title.
+- Description.
+- Deadline.
+- Priority.
+- Status.
+- Related projects.
+- Related tasks.
+- Completion percentage.
+
+## Automatic Progress
+
+Calculate progress using actual linked records.
+
+Do not allow completed tasks to increase unrelated goal progress.
+
+Provide clear progress calculation rules.
+
+Support manual adjustments where appropriate, with an audit record.
+
+## Goal Analytics
+
+Provide:
+- Progress charts.
+- Completion rates.
+- Delayed milestones.
+- Historical progress.
+- Goal performance reports.
+
+---
+
+# PART 7 — TASK MANAGEMENT
+
+Create a professional task management system.
+
+## Task Properties
+
+Every task should support:
+
+- Title.
+- Description.
+- Due date.
+- Start date.
+- Priority.
+- Category.
+- Status.
+- Project.
+- Goal.
+- Milestone.
+- Estimated duration.
+- Actual duration.
+- Notes.
+- Attachments.
+- Creation date.
+- Completion date.
+
+## Task Status System
+
+Implement distinct statuses:
+
+- Not Started.
+- In Progress.
+- Completed.
+- Failed.
+- Cancelled.
+
+## Important Task Interface
+
+Every task must have TWO distinct result buttons:
+
+1. COMPLETE — records successful completion.
+2. FAILED — records unsuccessful completion.
+
+Do not replace these two actions with a single checkbox.
+
+When the user selects either action:
+- Record the result.
+- Record the timestamp.
+- Update task history.
+- Recalculate related progress.
+- Update analytics.
+
+Allow users to correct mistakes with an auditable status change.
+
+## Task Views
+
+- Today.
+- Upcoming.
+- Overdue.
+- Completed.
+- Failed.
+- All Tasks.
+- Calendar View.
+- Kanban View.
+
+## Task Filtering
+
+Filter by:
+- Priority.
+- Category.
+- Project.
+- Goal.
+- Deadline.
+- Status.
+
+---
+
+# PART 8 — PROJECT MANAGEMENT
+
+Create a complete project management system.
+
+## Project Features
+
+- Create unlimited projects.
+- Project name.
+- Description.
+- Cover image.
+- Start date.
+- Deadline.
+- Priority.
+- Status.
+- Progress.
+- Notes.
+- Attachments.
+
+## Project Structure
+
+Each project may contain:
+- Milestones.
+- Tasks.
+- Subtasks.
+- Resources.
+- Notes.
+- Activity history.
+
+## Project Views
+
+- Project Dashboard.
+- List View.
+- Kanban Board.
+- Calendar.
+- Timeline.
+
+## Project Analytics
+
+Display:
+- Overall progress.
+- Completed tasks.
+- Failed tasks.
+- Pending tasks.
+- Overdue tasks.
+- Project timeline.
+
+Support image uploads without modifying or deleting previously uploaded files.
+
+---
+
+# PART 9 — HABITS AND ROUTINES
+
+Create a complete habit-building system.
+
+## Habit Creation
+
+Properties:
+- Habit name.
+- Description.
+- Category.
+- Frequency.
+- Schedule.
+- Start date.
+- Target duration.
+- Reminder.
+- Priority.
+
+## Scheduling
+
+Support:
+- Every day.
+- Selected weekdays.
+- Custom weekly schedule.
+- Monthly schedule.
+- Custom intervals.
+
+## Tracking
+
+Track:
+- Completed days.
+- Missed days.
+- Current streak.
+- Longest streak.
+- Completion percentage.
+- Historical records.
+
+Use date-specific habit records to avoid duplicate completion entries.
+
+## Habit Analytics
+
+Provide:
+- Daily statistics.
+- Weekly reports.
+- Monthly reports.
+- Habit consistency.
+- Completion heatmaps.
+
+---
+
+# PART 10 — AI LIFE COACH
+
+This is one of the most important modules.
+
+Create a real AI-powered assistant integrated into the application.
+
+It must understand the user's personal goals, tasks, habits, projects, schedules, learning activities, and progress.
+
+## 10.1 Conversational AI
+
+The user must be able to communicate naturally with the assistant.
+
+Support:
+- English.
+- Somali.
+
+The AI should be able to understand and respond in the user's selected language.
+
+## 10.2 Goal Planning
+
+When the user describes an objective, AI should:
+
+1. Understand the objective.
+2. Analyze its requirements.
+3. Suggest realistic milestones.
+4. Break milestones into projects.
+5. Generate actionable tasks.
+6. Recommend supporting habits.
+7. Suggest deadlines.
+8. Present the plan for approval.
+
+## 10.3 Daily Planning
+
+AI should:
+- Review upcoming tasks.
+- Analyze deadlines.
+- Consider scheduled habits.
+- Identify conflicts.
+- Suggest a daily schedule.
+- Recommend priorities.
+
+## 10.4 Weekly and Monthly Reviews
+
+Generate reports covering:
+- Completed tasks.
+- Failed tasks.
+- Goal progress.
+- Habit consistency.
+- Project progress.
+- Learning activity.
+- Fitness activity.
+
+## 10.5 AI Actions
+
+Allow the assistant to execute approved actions through secure backend functions.
+
+Examples:
+- Create a task.
+- Update a project.
+- Create a habit.
+- Generate a study schedule.
+- Update a goal.
+- Create a weekly review.
+
+Require confirmation before destructive operations or major changes.
+
+## 10.6 AI Accuracy
+
+The assistant must:
+- Use real database information.
+- Distinguish facts from recommendations.
+- Never invent completed actions.
+- Never invent account balances.
+- Never fabricate integrations.
+- Report tool failures honestly.
+
+---
+
+# PART 11 — FINANCE MANAGEMENT
+
+Build a complete financial management module.
+
+## 11.1 Finance Navigation
+
+Create these sections:
+
+1. Finance Overview.
+2. Accounts.
+3. Transactions.
+4. Income.
+5. Expenses.
+6. Savings.
+7. Connected Accounts.
+
+## 11.2 Account Management
+
+Users can create accounts with:
+
+- Account name.
+- Account type.
+- Currency.
+- Opening balance.
+- Current balance.
+- Description.
+- Account provider.
+- Account status.
+
+Account types:
+
+- Income.
+- Expense.
+- Saving.
+
+Support additional account classifications where useful.
+
+## 11.3 Income
+
+Record:
+- Income source.
+- Amount.
+- Currency.
+- Date.
+- Category.
+- Account.
+- Notes.
+
+## 11.4 Expenses
+
+Record:
+- Expense title.
+- Amount.
+- Currency.
+- Category.
+- Date.
+- Payment account.
+- Notes.
+
+## 11.5 Savings
+
+Track:
+- Savings goals.
+- Target amounts.
+- Current saved amounts.
+- Contributions.
+- Withdrawal history.
+
+## 11.6 Transfers
+
+Allow transfers between accounts.
+
+A transfer must generate correctly linked debit and credit records.
+
+Do not count internal transfers as new income or expenses.
+
+## 11.7 Financial Analytics
+
+Display:
+- Total income.
+- Total expenses.
+- Net cash flow.
+- Total savings.
+- Account balances.
+- Spending by category.
+- Monthly comparisons.
+- Transaction history.
+
+## 11.8 Financial Accuracy
+
+Use reliable decimal arithmetic.
+
+Support multiple currencies.
+
+Store currency codes and transaction exchange rates where applicable.
+
+Ensure Overview, Accounts, and Transactions display consistent values.
+
+Use a single source of truth for account balances.
+
+Prevent duplicate financial records.
+
+---
+
+# PART 12 — EXTERNAL FINANCIAL CONNECTIONS
+
+Build a secure Connection Hub.
+
+The application must not create its own custodial wallet.
+
+## 12.1 Local Financial Providers
+
+Design integrations for:
+
+- WaafiPay.
+- Salaam Bank.
+
+Use official provider APIs and merchant authorization where available.
+
+Do not assume unsupported APIs exist.
+
+If direct integration is unavailable, provide a clearly labeled manual or alternative connection method.
+
+## 12.2 Cryptocurrency Wallets
+
+Support appropriate non-custodial wallet connections.
+
+Examples:
+- MetaMask.
+- Trust Wallet.
+
+Support:
+- Wallet connection.
+- Address detection.
+- Network detection.
+- Wallet balances.
+- Token balances.
+- Native assets.
+- Stablecoins.
+- USD valuations where reliable market data is available.
+- Receive addresses.
+- QR codes.
+
+Support relevant chains, including:
+- Ethereum.
+- Base.
+- Polygon.
+- BNB Smart Chain.
+
+Use standard wallet connection protocols and secure signing flows.
+
+Never request or store wallet seed phrases or private keys.
+
+## 12.3 Exchange Integrations
+
+Design read-only exchange integrations for:
+- Binance.
+- Bybit.
+
+Features:
+- Account verification.
+- Balance synchronization.
+- Supported asset information.
+- Connection status.
+- API permission validation.
+
+Require read-only API permissions wherever possible.
+
+Encrypt credentials server-side.
+
+Never request withdrawal or trading permissions unless a separately authorized feature genuinely requires them.
+
+## 12.4 Connection Hub
+
+Provide:
+- Connect.
+- Disconnect.
+- Verify.
+- Reconnect.
+- Connection status.
+- Last synchronization.
+- Error details.
+
+Never show an account as connected unless verification succeeds.
+
+---
+
+# PART 13 — TRADING MANAGEMENT
+
+Build a professional trading management and analytics system.
+
+Support:
+- Forex.
+- Gold.
+- Cryptocurrency.
+
+## 13.1 Trading Dashboard
+
+Display:
+- Total trading capital.
+- Live accounts.
+- Prop firm accounts.
+- Total profit and loss.
+- Trading performance.
+- Recent trades.
+- Account health.
+
+## 13.2 Trading Accounts
+
+Support:
+- Create accounts.
+- Edit accounts.
+- Delete accounts.
+- Set account currency.
+- Starting balance.
+- Current balance.
+- Broker.
+- Account type.
+- Account history.
+
+## 13.3 Live Trading
+
+Create a dedicated Live Accounts section.
+
+Each account supports:
+- Account balance.
+- Equity.
+- Initial deposit.
+- Profit and loss.
+- Withdrawals.
+- Deposits.
+- Risk limits.
+
+## 13.4 Prop Firm Management
+
+Create a separate Prop Firm section.
+
+Account stages:
+
+1. Challenge.
+2. Passed.
+3. Funded.
+4. Breached.
+
+Each account supports:
+- Prop firm name.
+- Account size.
+- Challenge phase.
+- Initial balance.
+- Current balance.
+- Daily loss limit.
+- Maximum overall loss.
+- Profit target.
+- Current drawdown.
+- Target progress.
+- Status.
+- Purchase date.
+- Account expiration date where applicable.
+
+Support multiple accounts simultaneously.
+
+## 13.5 Trading Journal
+
+Each trade must contain:
+
+- Trading pair.
+- Asset category.
+- Buy or Sell.
+- Entry price.
+- Exit price.
+- Stop loss.
+- Take profit.
+- Lot size or position size.
+- Commission.
+- Swap or other applicable fees.
+- Opening time.
+- Closing time.
+- Strategy.
+- Risk percentage.
+- Notes.
+- Screenshots.
+- Outcome.
+
+## 13.6 Trading Calculations
+
+Calculate P/L using instrument-specific contract specifications.
+
+Account for:
+- Position direction.
+- Price movement.
+- Contract size.
+- Pip value.
+- Position size.
+- Account currency.
+- Conversion rates.
+- Commission.
+- Swap.
+- Other fees.
+
+Do not use one universal pip formula for Forex, Gold, and Crypto.
+
+Support partial closes where relevant.
+
+Keep realized and unrealized P/L separate.
+
+## 13.7 Trading Analytics
+
+Provide:
+- Win rate.
+- Loss rate.
+- Profit factor.
+- Average win.
+- Average loss.
+- Risk/reward ratio.
+- Maximum drawdown.
+- Net profit.
+- Monthly performance.
+- Instrument performance.
+- Strategy performance.
+
+Calculate all metrics from actual trade records.
+
+## 13.8 Finance Integration
+
+When a trading withdrawal is recorded, allow it to create a corresponding Finance income transaction.
+
+Maintain linked records.
+
+Prevent duplicate income entries.
+
+Transfers between trading accounts and finance accounts must be treated correctly.
+
+---
+
+# PART 14 — LEARNING MANAGEMENT SYSTEM
+
+Create a complete learning and education module.
+
+## 14.1 Learning Dashboard
+
+Display:
+- Active learning goals.
+- Courses.
+- Books.
+- Study hours.
+- Completed lessons.
+- Learning progress.
+- Upcoming study sessions.
+
+## 14.2 Learning Categories
+
+Include initial categories:
+
+TECHNOLOGY:
+- Web Development.
+- Mobile Development.
+- Software Engineering.
+- Artificial Intelligence.
+- Blockchain.
+- Prompt Engineering.
+- Cybersecurity.
+
+ISLAMIC STUDIES:
+- Qur'an.
+- Tajweed.
+- Tafsir.
+- Fiqh.
+- Hadith.
+- Arabic.
+- Islamic Creed.
+
+Allow custom categories.
+
+## 14.3 Course Management
+
+Each course supports:
+- Title.
+- Description.
+- Instructor.
+- Course URL.
+- Total duration.
+- Lessons.
+- Start date.
+- Target date.
+- Progress.
+
+## 14.4 Study Tracking
+
+Record:
+- Study sessions.
+- Time spent.
+- Lessons completed.
+- Pages read.
+- Notes.
+- Study goals.
+
+## 14.5 Learning Analytics
+
+Display:
+- Daily study time.
+- Weekly study time.
+- Monthly study time.
+- Course completion.
+- Learning consistency.
+
+---
+
+# PART 15 — FITNESS AND HEALTH MANAGEMENT
+
+Build a professional fitness module.
+
+## 15.1 Fitness Dashboard
+
+Display:
+- Current workout plan.
+- Weekly workout schedule.
+- Completed sessions.
+- Training history.
+- Fitness progress.
+
+## 15.2 Workout Builder
+
+Allow users to create workout plans.
+
+Each workout supports:
+- Exercise name.
+- Exercise category.
+- Sets.
+- Repetitions.
+- Weight.
+- Rest time.
+- Duration.
+- Instructions.
+
+## 15.3 Workout Scheduling
+
+Support:
+- Weekly plans.
+- Custom training days.
+- Rest days.
+- Workout reminders.
+
+## 15.4 Workout Tracking
+
+Record:
+- Completed exercises.
+- Sets and reps.
+- Weight used.
+- Training duration.
+- Personal records.
+- Workout notes.
+
+## 15.5 Body Progress
+
+Allow users to track:
+- Weight.
+- Height.
+- Body measurements.
+- Progress photographs.
+- Personal fitness targets.
+
+Keep personal health-related data private and protected.
+
+## 15.6 AI Fitness Coach
+
+The AI should:
+- Generate beginner plans.
+- Adapt plans to available equipment.
+- Recommend progressive training.
+- Suggest recovery periods.
+- Explain exercises.
+- Track workout history.
+
+Do not present AI-generated medical diagnoses as professional medical advice.
+
+---
+
+# PART 16 — RESOURCE MANAGEMENT
+
+Build a centralized personal resource library.
+
+## Supported Content
+
+- Videos.
+- Images.
+- PDFs.
+- Documents.
+- Books.
+- Articles.
+- Website links.
+- Personal notes.
+
+## Features
+
+- Upload files.
+- Add external links.
+- Create categories.
+- Add tags.
+- Add descriptions.
+- Search resources.
+- Filter resources.
+- Preview files.
+- Download authorized files.
+- Edit resource information.
+- Delete resources.
+- Restore deleted resources where supported.
+
+Use persistent cloud storage.
+
+Never overwrite existing resources when adding new content.
+
+---
+
+# PART 17 — JOURNAL AND PERSONAL REVIEWS
+
+Create a private personal journal.
+
+Features:
+- Daily journal.
+- Daily review.
+- Weekly review.
+- Monthly review.
+- Long-term reflections.
+- Lessons learned.
+- Personal achievements.
+
+Allow:
+- Rich text.
+- Images.
+- Attachments.
+- Tags.
+- Search.
+- Date filtering.
+
+Keep journal content private.
+
+---
+
+# PART 18 — CALENDAR AND SCHEDULING
+
+Create a unified calendar system.
+
+Views:
+- Daily.
+- Weekly.
+- Monthly.
+- Yearly.
+
+Display:
+- Tasks.
+- Project deadlines.
+- Goal milestones.
+- Habits.
+- Study sessions.
+- Workouts.
+- Personal events.
+
+Allow users to create and edit scheduled activities.
+
+Use the user's configured timezone for display and scheduling.
+
+Store timestamps consistently in UTC and convert correctly for local display.
+
+---
+
+# PART 19 — NOTIFICATIONS AND REMINDERS
+
+Create a centralized notification system.
+
+Notification types:
+- Task reminders.
+- Habit reminders.
+- Project deadlines.
+- Goal milestones.
+- Study sessions.
+- Workout sessions.
+- Important financial events.
+
+Support:
+- In-app notifications.
+- Read/unread status.
+- Notification preferences.
+- Scheduled reminders.
+- Push notifications where supported.
+
+Do not generate duplicate notifications.
+
+---
+
+# PART 20 — GLOBAL SEARCH
+
+Implement global search across:
+
+- Goals.
+- Milestones.
+- Projects.
+- Tasks.
+- Habits.
+- Finance transactions.
+- Trading records.
+- Learning resources.
+- Journal entries.
+
+Include filters and relevant search results.
+
+Respect user permissions and data ownership.
+
+---
+
+# PART 21 — USER SETTINGS
+
+Create comprehensive settings.
+
+Sections:
+- Profile.
+- Account Security.
+- Appearance.
+- Language.
+- Timezone.
+- Notifications.
+- AI Preferences.
+- Data Management.
+- Connected Services.
+
+Support:
+- English.
+- Somali.
+
+Allow users to export their data in appropriate formats.
+
+Provide account deletion with confirmation and proper data deletion procedures.
+
+---
+
+# PART 22 — DATABASE ARCHITECTURE
+
+Use PostgreSQL with a normalized, maintainable relational structure.
+
+Create appropriate tables, including:
+
+IDENTITY:
+- profiles
+- user_preferences
+- user_settings
+
+PLANNING:
+- goals
+- goal_milestones
+- projects
+- project_milestones
+- tasks
+- subtasks
+- task_activity
+
+HABITS:
+- habits
+- habit_schedules
+- habit_logs
+
+FINANCE:
+- financial_accounts
+- transactions
+- transaction_categories
+- transfers
+- savings_goals
+- savings_contributions
+
+TRADING:
+- trading_accounts
+- prop_firm_accounts
+- trades
+- trading_deposits
+- trading_withdrawals
+- trading_fees
+- trading_strategies
+
+LEARNING:
+- learning_categories
+- learning_goals
+- courses
+- lessons
+- study_sessions
+- learning_notes
+
+FITNESS:
+- workout_plans
+- workout_days
+- exercises
+- workout_sessions
+- workout_sets
+- body_measurements
+
+RESOURCES:
+- resources
+- resource_categories
+- resource_tags
+
+PERSONAL:
+- journal_entries
+- calendar_events
+- notifications
+- activity_logs
+
+INTEGRATIONS:
+- connected_accounts
+- integration_sync_logs
+
+AI:
+- ai_conversations
+- ai_messages
+- ai_action_logs
+
+Create additional tables where needed.
+
+## Database Requirements
+
+- UUID primary keys.
+- Foreign key relationships.
+- Appropriate indexes.
+- Unique constraints.
+- Data validation.
+- Timestamps.
+- User ownership.
+- Database migrations.
+- Referential integrity.
+- Soft deletion where appropriate.
+
+Implement RLS for every user-owned table.
+
+Do not expose service-role credentials.
+
+Do not allow users to access another user's records.
+
+---
+
+# PART 23 — RECYCLE BIN AND DATA HISTORY
+
+Implement a recycle bin.
+
+Features:
+- Recently deleted records.
+- Deleted date.
+- Original module.
+- Restore.
+- Permanent deletion.
+
+Support appropriate records across:
+- Goals.
+- Projects.
+- Tasks.
+- Habits.
+- Resources.
+
+Do not permanently delete related data accidentally.
+
+Maintain audit history for important actions.
+
+---
+
+# PART 24 — PERFORMANCE AND RELIABILITY
+
+Optimize the application for:
+
+- Fast page loading.
+- Efficient database queries.
+- Lazy loading.
+- Pagination.
+- Caching.
+- Image optimization.
+- File upload reliability.
+- Error handling.
+- Responsive performance.
+
+Avoid unnecessary re-renders.
+
+Do not load every record from the database when only a small subset is required.
+
+Use secure server-side validation.
+
+Implement meaningful error messages.
+
+---
+
+# PART 25 — SECURITY
+
+Security is mandatory.
+
+Implement:
+- Secure authentication.
+- Row Level Security.
+- Server-side authorization.
+- Input validation.
+- API rate limiting where appropriate.
+- Secure file access.
+- Encrypted integration credentials.
+- Protected secrets.
+- Audit logs.
+- Secure session handling.
+
+Never store:
+- Wallet seed phrases.
+- Wallet private keys.
+- Plaintext exchange API secrets.
+- Exposed AI provider keys.
+
+Never trust frontend authorization alone.
+
+---
+
+# PART 26 — MULTI-PLATFORM DELIVERY
+
+NEXORIS must be designed for the following platforms:
+
+1. Windows.
+2. macOS.
+3. Linux.
+4. Android.
+5. iOS.
+6. Web browsers.
+
+## Web
+
+Provide a complete responsive application.
+
+## Desktop
+
+Prepare appropriate desktop builds with:
+- Application window.
+- App icon.
+- Native packaging.
+- Secure local storage where required.
+- Update architecture.
+
+## Mobile
+
+Provide mobile application builds with:
+- Responsive navigation.
+- Touch-friendly interactions.
+- Secure authentication.
+- File upload.
+- Notifications where supported.
+- Appropriate platform permissions.
+
+Do not claim a platform is supported until a working build has been generated and tested.
+
+---
+
+# PART 27 — ADMINISTRATION AND MONITORING
+
+Where an administration layer is necessary, implement secure administrative functionality.
+
+Include:
+- Application health.
+- Error monitoring.
+- Integration status.
+- Database health.
+- Background job monitoring.
+- Storage usage.
+- Authentication monitoring.
+
+Administrative access must be separate from ordinary user access.
+
+Do not expose other users' private data to administrators unnecessarily.
+
+---
+
+# PART 28 — DEVELOPMENT WORKFLOW
+
+Build NEXORIS in structured phases.
+
+## PHASE 1 — Foundation
+- Project setup.
+- Architecture.
+- Database.
+- Authentication.
+- User profiles.
+- Onboarding.
+- Design system.
+
+## PHASE 2 — Core Productivity
+- Dashboard.
+- Goals.
+- Milestones.
+- Projects.
+- Tasks.
+- Habits.
+- Calendar.
+
+## PHASE 3 — AI Intelligence
+- AI Coach.
+- Conversational interface.
+- Goal planning.
+- Daily planning.
+- AI actions.
+- Weekly reviews.
+
+## PHASE 4 — Finance
+- Finance Overview.
+- Accounts.
+- Transactions.
+- Income.
+- Expenses.
+- Savings.
+- Transfers.
+
+## PHASE 5 — Trading
+- Trading accounts.
+- Live accounts.
+- Prop firm accounts.
+- Trading journal.
+- Calculations.
+- Trading analytics.
+- Finance integration.
+
+## PHASE 6 — Learning
+- Learning dashboard.
+- Courses.
+- Lessons.
+- Study sessions.
+- Learning analytics.
+
+## PHASE 7 — Fitness
+- Workout plans.
+- Exercise library.
+- Workout tracking.
+- Body progress.
+- AI Fitness Coach.
+
+## PHASE 8 — Resources and Journal
+- Resource uploads.
+- File management.
+- Journal.
+- Personal reviews.
+
+## PHASE 9 — Integrations
+- Wallet connections.
+- Exchange connections.
+- Local payment providers.
+- Notifications.
+
+## PHASE 10 — Production
+- Security audit.
+- Performance optimization.
+- Automated tests.
+- Responsive testing.
+- Desktop packaging.
+- Mobile packaging.
+- Deployment.
+
+Do not skip database and backend implementation in favor of frontend visuals.
+
+---
+
+# PART 29 — TESTING AND ACCEPTANCE CRITERIA
+
+The project is not complete merely because the interface looks finished.
+
+Test all critical workflows.
+
+## Authentication
+- New user signup.
+- Existing user login.
+- Password reset.
+- Session persistence.
+- Correct onboarding navigation.
+
+## Goals
+- Create goal.
+- Create milestone.
+- Link project.
+- Link tasks.
+- Verify progress calculation.
+
+## Tasks
+- Create task.
+- Complete task.
+- Mark task failed.
+- Correct task status.
+- Verify history.
+
+## Projects
+- Create project.
+- Upload image.
+- Create tasks.
+- Verify project progress.
+
+## Habits
+- Create habit.
+- Configure schedule.
+- Complete daily habit.
+- Record missed habit.
+- Verify streak.
+
+## Finance
+- Create account.
+- Record income.
+- Record expense.
+- Transfer between accounts.
+- Verify balances.
+- Verify financial analytics.
+
+## Trading
+- Create live account.
+- Create prop account.
+- Record trades.
+- Calculate P/L.
+- Verify drawdown.
+- Record withdrawal.
+- Verify Finance integration.
+
+## Learning
+- Create course.
+- Create lessons.
+- Record study time.
+- Verify course progress.
+
+## Fitness
+- Create workout.
+- Record sets and repetitions.
+- Complete workout.
+- Verify workout history.
+
+## Resources
+- Upload file.
+- Preview file.
+- Edit resource.
+- Delete resource.
+- Restore resource.
+
+## Security
+- Verify RLS.
+- Test unauthorized access.
+- Test cross-user data isolation.
+- Verify protected API credentials.
+
+## Platforms
+- Test desktop responsiveness.
+- Test mobile responsiveness.
+- Verify production builds for supported platforms.
+
+---
+
+# PART 30 — FINAL DELIVERY REQUIREMENTS
+
+Deliver:
+
+1. Complete frontend source code.
+2. Complete backend implementation.
+3. Database schema.
+4. Database migrations.
+5. Authentication.
+6. Security policies.
+7. Working AI integration.
+8. Functional application modules.
+9. External integration architecture.
+10. Responsive design.
+11. Testing results.
+12. Deployment instructions.
+13. Environment variable documentation.
+14. Platform build instructions.
+15. Known limitations and outstanding work.
+
+Provide a clear completion report.
+
+Separate:
+- Completed features.
+- Partially completed features.
+- Features requiring external API credentials.
+- Features requiring provider approval.
+- Features not yet implemented.
+
+Never report a feature as complete unless it has been implemented and verified.
+
+---
+
+# FINAL INSTRUCTION
+
+Build NEXORIS as a complete, interconnected, production-quality Personal Operating System.
+
+The application must be:
+
+- Fully functional.
+- Professionally designed.
+- Secure.
+- Scalable.
+- Responsive.
+- AI-powered.
+- Data-driven.
+- Multi-platform ready.
+- Easy to maintain.
+
+Every module must work independently and integrate correctly with the rest of the system.
+
+Prioritize functionality, data accuracy, security, and reliability over superficial design.
+
+Do not create fake features, fake financial data, simulated integrations presented as real connections, or misleading completion reports.
+
+If an external service requires credentials, access approval, or an official API, clearly identify the requirement rather than pretending the integration works.
+
+Start by creating the architecture and database design, then implement the complete application in the phases described above.
+
+**THE FINAL PRODUCT NAME IS NEXORIS.**
+
+**THE FINAL PRODUCT GOAL IS TO BECOME A COMPLETE PERSONAL OPERATING SYSTEM FOR MANAGING LIFE, GOALS, WORK, MONEY, TRADING, LEARNING, FITNESS, AND PERSONAL DEVELOPMENT IN ONE PLACE.**

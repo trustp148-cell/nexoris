@@ -1,0 +1,6 @@
+{
+  "name": "NEXORIS",
+  "description": "NEXORIS Personal Operating System — Unified platform for life planning, goals, projects, tasks, habits, AI life coaching, finance, trading, learning, fitness, resources, and journaling.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

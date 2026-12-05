@@ -1,0 +1,783 @@
+{
+  "entities": {
+    "UserRoot": {
+      "title": "UserRoot",
+      "description": "User preferences, onboarding state, and workspace settings (non-PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "timezone": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "enum": ["en", "so"] },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "baseCurrency": { "type": "string", "maxLength": 3 },
+        "weekStartsOn": { "type": "number" },
+        "onboardingCompleted": { "type": "boolean" },
+        "aiModel": { "type": "string", "maxLength": 64 },
+        "aiConfirmMutations": { "type": "boolean" },
+        "notificationPrefs": { "type": "object" },
+        "customGoalCategories": { "type": "array" },
+        "customLearningCategories": { "type": "array" },
+        "customFinanceCategories": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "timezone", "language", "theme", "baseCurrency", "onboardingCompleted", "createdAt", "updatedAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Strictly owner-isolated PII profile document.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "avatarUrl": { "type": "string", "maxLength": 1000 },
+        "targetWeightKg": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "fitnessGoal": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "createdAt", "updatedAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Long-term or short-term life goal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "visionStatement": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "horizon": { "type": "string", "enum": ["30_days", "90_days", "1_year", "3_years", "5_years", "10_years", "custom"] },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "targetDate": { "type": "string", "maxLength": 32 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["not_started", "active", "paused", "completed", "failed", "archived"] },
+        "progressPercent": { "type": "number" },
+        "manualProgressOverride": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 8000 },
+        "attachments": { "type": "array" },
+        "deletedAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "horizon", "startDate", "targetDate", "priority", "status", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "GoalMilestone": {
+      "title": "GoalMilestone",
+      "description": "Milestone belonging to a goal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "goalId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "deadline": { "type": "string", "maxLength": 32 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "delayed", "cancelled"] },
+        "progressPercent": { "type": "number" },
+        "deletedAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "goalId", "title", "deadline", "priority", "status", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "GoalProgressAudit": {
+      "title": "GoalProgressAudit",
+      "description": "Audit log for automatic and manual goal progress updates.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "goalId": { "type": "string", "maxLength": 128 },
+        "previousProgress": { "type": "number" },
+        "newProgress": { "type": "number" },
+        "source": { "type": "string", "enum": ["auto_recalc", "manual_override"] },
+        "reason": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "goalId", "previousProgress", "newProgress", "source", "reason", "createdAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Execution project optionally linked to a goal and milestone.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "goalId": { "type": "string", "maxLength": 128 },
+        "milestoneId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "coverImageUrl": { "type": "string", "maxLength": 1000 },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "deadline": { "type": "string", "maxLength": 32 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["planning", "active", "on_hold", "completed", "cancelled"] },
+        "progressPercent": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 8000 },
+        "attachments": { "type": "array" },
+        "deletedAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "priority", "status", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "ProjectMilestone": {
+      "title": "ProjectMilestone",
+      "description": "Project-level milestone.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "deadline": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "delayed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectId", "title", "deadline", "status", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Actionable task with explicit Complete and Failed actions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "category": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["not_started", "in_progress", "completed", "failed", "cancelled"] },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "goalId": { "type": "string", "maxLength": 128 },
+        "milestoneId": { "type": "string", "maxLength": 128 },
+        "estimatedMinutes": { "type": "number" },
+        "actualMinutes": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 8000 },
+        "attachments": { "type": "array" },
+        "completedAt": { "type": "string" },
+        "failedAt": { "type": "string" },
+        "deletedAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "Subtask": {
+      "title": "Subtask",
+      "description": "Subtask under a parent task or project.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "taskId", "title", "status", "createdAt", "updatedAt"]
+    },
+    "TaskActivity": {
+      "title": "TaskActivity",
+      "description": "Immutable history of task completion, failure, and auditable corrections.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "previousStatus": { "type": "string", "maxLength": 32 },
+        "newStatus": { "type": "string", "maxLength": 32 },
+        "actionType": { "type": "string", "enum": ["created", "started", "completed", "failed", "corrected", "cancelled", "restored"] },
+        "reason": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "taskId", "newStatus", "actionType", "createdAt"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "Recurring routine with flexible scheduling.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "goalId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "frequencyType": { "type": "string", "enum": ["daily", "weekdays", "custom_weekly", "monthly", "custom_interval"] },
+        "daysOfWeek": { "type": "array" },
+        "daysOfMonth": { "type": "array" },
+        "intervalDays": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "targetDurationMinutes": { "type": "number" },
+        "reminderTime": { "type": "string", "maxLength": 16 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "isActive": { "type": "boolean" },
+        "deletedAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "frequencyType", "startDate", "priority", "isActive", "createdAt", "updatedAt"]
+    },
+    "HabitLog": {
+      "title": "HabitLog",
+      "description": "Date-specific habit log (docId = habitId_YYYY-MM-DD).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "habitId": { "type": "string", "maxLength": 128 },
+        "logDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": { "type": "string", "enum": ["completed", "missed", "skipped"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "habitId", "logDate", "status", "createdAt", "updatedAt"]
+    },
+    "FinancialAccount": {
+      "title": "FinancialAccount",
+      "description": "User financial account with decimal-string balance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "accountType": { "type": "string", "enum": ["income", "expense", "saving", "checking", "cash", "investment", "mobile_money"] },
+        "currency": { "type": "string", "maxLength": 3 },
+        "openingBalance": { "type": "string", "maxLength": 32 },
+        "currentBalance": { "type": "string", "maxLength": 32 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "provider": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "inactive", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "accountType", "currency", "openingBalance", "currentBalance", "status", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial income, expense, transfer, or savings entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "txType": { "type": "string", "enum": ["income", "expense", "transfer_in", "transfer_out", "savings_contribution", "savings_withdrawal"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "sourceOrPayee": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 80 },
+        "amount": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "maxLength": 3 },
+        "exchangeRateToBase": { "type": "string", "maxLength": 32 },
+        "baseAmount": { "type": "string", "maxLength": 32 },
+        "txDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "isInternalTransfer": { "type": "boolean" },
+        "transferId": { "type": "string", "maxLength": 128 },
+        "linkedTradingWithdrawalId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "accountId", "txType", "title", "category", "amount", "currency", "exchangeRateToBase", "baseAmount", "txDate", "isInternalTransfer", "createdAt", "updatedAt"]
+    },
+    "Transfer": {
+      "title": "Transfer",
+      "description": "Atomic internal transfer between financial accounts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "fromAccountId": { "type": "string", "maxLength": 128 },
+        "toAccountId": { "type": "string", "maxLength": 128 },
+        "amountSent": { "type": "string", "maxLength": 32 },
+        "currencySent": { "type": "string", "maxLength": 3 },
+        "amountReceived": { "type": "string", "maxLength": 32 },
+        "currencyReceived": { "type": "string", "maxLength": 3 },
+        "fxRate": { "type": "string", "maxLength": 32 },
+        "transferDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fromAccountId", "toAccountId", "amountSent", "currencySent", "amountReceived", "currencyReceived", "fxRate", "transferDate", "createdAt"]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Savings target linked to an account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "currency": { "type": "string", "maxLength": 3 },
+        "targetAmount": { "type": "string", "maxLength": 32 },
+        "currentSavedAmount": { "type": "string", "maxLength": 32 },
+        "targetDate": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["active", "completed", "paused"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "accountId", "name", "currency", "targetAmount", "currentSavedAmount", "status", "createdAt", "updatedAt"]
+    },
+    "SavingsContribution": {
+      "title": "SavingsContribution",
+      "description": "Contribution or withdrawal on a savings goal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "savingsGoalId": { "type": "string", "maxLength": 128 },
+        "entryType": { "type": "string", "enum": ["contribution", "withdrawal"] },
+        "amount": { "type": "string", "maxLength": 32 },
+        "entryDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "savingsGoalId", "entryType", "amount", "entryDate", "createdAt"]
+    },
+    "TradingAccount": {
+      "title": "TradingAccount",
+      "description": "Live or Prop Firm trading account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "accountMode": { "type": "string", "enum": ["live", "prop_firm"] },
+        "broker": { "type": "string", "maxLength": 120 },
+        "currency": { "type": "string", "maxLength": 3 },
+        "startingBalance": { "type": "string", "maxLength": 32 },
+        "currentBalance": { "type": "string", "maxLength": 32 },
+        "currentEquity": { "type": "string", "maxLength": 32 },
+        "dailyRiskLimitPct": { "type": "number" },
+        "maxRiskLimitPct": { "type": "number" },
+        "propFirmName": { "type": "string", "maxLength": 120 },
+        "propStage": { "type": "string", "enum": ["challenge", "passed", "funded", "breached"] },
+        "challengePhase": { "type": "string", "maxLength": 64 },
+        "dailyLossLimit": { "type": "string", "maxLength": 32 },
+        "maxOverallLoss": { "type": "string", "maxLength": 32 },
+        "profitTarget": { "type": "string", "maxLength": 32 },
+        "highWaterMark": { "type": "string", "maxLength": 32 },
+        "currentDrawdown": { "type": "string", "maxLength": 32 },
+        "purchaseDate": { "type": "string", "maxLength": 32 },
+        "expirationDate": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["active", "inactive", "breached", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "accountMode", "broker", "currency", "startingBalance", "currentBalance", "currentEquity", "status", "createdAt", "updatedAt"]
+    },
+    "Trade": {
+      "title": "Trade",
+      "description": "Trading journal entry with instrument-specific P/L fields.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "tradingAccountId": { "type": "string", "maxLength": 128 },
+        "pair": { "type": "string", "maxLength": 32 },
+        "assetCategory": { "type": "string", "enum": ["forex", "gold", "crypto"] },
+        "direction": { "type": "string", "enum": ["buy", "sell"] },
+        "status": { "type": "string", "enum": ["open", "partially_closed", "closed"] },
+        "entryPrice": { "type": "string", "maxLength": 32 },
+        "exitPrice": { "type": "string", "maxLength": 32 },
+        "stopLoss": { "type": "string", "maxLength": 32 },
+        "takeProfit": { "type": "string", "maxLength": 32 },
+        "positionSize": { "type": "string", "maxLength": 32 },
+        "remainingSize": { "type": "string", "maxLength": 32 },
+        "contractSize": { "type": "string", "maxLength": 32 },
+        "quoteToAccountRate": { "type": "string", "maxLength": 32 },
+        "commission": { "type": "string", "maxLength": 32 },
+        "swap": { "type": "string", "maxLength": 32 },
+        "otherFees": { "type": "string", "maxLength": 32 },
+        "realizedPnl": { "type": "string", "maxLength": 32 },
+        "unrealizedPnl": { "type": "string", "maxLength": 32 },
+        "partialCloses": { "type": "array" },
+        "strategy": { "type": "string", "maxLength": 120 },
+        "riskPercent": { "type": "number" },
+        "outcome": { "type": "string", "enum": ["win", "loss", "breakeven", "open"] },
+        "openedAt": { "type": "string", "maxLength": 40 },
+        "closedAt": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "screenshots": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tradingAccountId", "pair", "assetCategory", "direction", "status", "entryPrice", "positionSize", "remainingSize", "contractSize", "quoteToAccountRate", "commission", "swap", "otherFees", "realizedPnl", "unrealizedPnl", "outcome", "openedAt", "createdAt", "updatedAt"]
+    },
+    "TradingCashflow": {
+      "title": "TradingCashflow",
+      "description": "Trading deposit, withdrawal, or fee, optionally linked to Finance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "tradingAccountId": { "type": "string", "maxLength": 128 },
+        "flowType": { "type": "string", "enum": ["deposit", "withdrawal", "fee"] },
+        "amount": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "maxLength": 3 },
+        "financeAccountId": { "type": "string", "maxLength": 128 },
+        "linkedFinanceTxId": { "type": "string", "maxLength": 128 },
+        "recordedAt": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tradingAccountId", "flowType", "amount", "currency", "recordedAt", "createdAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Course or book in the Learning Management System.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "itemType": { "type": "string", "enum": ["course", "book"] },
+        "categoryGroup": { "type": "string", "maxLength": 80 },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "instructor": { "type": "string", "maxLength": 160 },
+        "courseUrl": { "type": "string", "maxLength": 1000 },
+        "totalDurationMinutes": { "type": "number" },
+        "totalPages": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "targetDate": { "type": "string", "maxLength": 32 },
+        "progressPercent": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "completed", "paused"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemType", "categoryGroup", "categoryName", "title", "progressPercent", "status", "createdAt", "updatedAt"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Lesson belonging to a course.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "durationMinutes": { "type": "number" },
+        "isCompleted": { "type": "boolean" },
+        "completedAt": { "type": "string" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "courseId", "title", "isCompleted", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Logged study time, pages read, and notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "lessonId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "startedAt": { "type": "string", "maxLength": 40 },
+        "durationMinutes": { "type": "number" },
+        "pagesRead": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 8000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "startedAt", "durationMinutes", "pagesRead", "createdAt"]
+    },
+    "WorkoutPlan": {
+      "title": "WorkoutPlan",
+      "description": "Structured weekly workout plan with exercises.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "equipment": { "type": "array" },
+        "scheduleDays": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "aiGenerated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "scheduleDays", "isActive", "aiGenerated", "createdAt", "updatedAt"]
+    },
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "Completed or scheduled workout session with sets and PR tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "planId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "sessionDate": { "type": "string", "maxLength": 40 },
+        "durationMinutes": { "type": "number" },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "skipped"] },
+        "sets": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "sessionDate", "status", "sets", "createdAt", "updatedAt"]
+    },
+    "BodyMeasurement": {
+      "title": "BodyMeasurement",
+      "description": "Private body progress and measurement entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "measuredAt": { "type": "string", "maxLength": 32 },
+        "weightKg": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "waistCm": { "type": "number" },
+        "chestCm": { "type": "number" },
+        "armsCm": { "type": "number" },
+        "bodyFatPct": { "type": "number" },
+        "photoUrl": { "type": "string", "maxLength": 1000 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "measuredAt", "createdAt"]
+    },
+    "ResourceItem": {
+      "title": "ResourceItem",
+      "description": "Personal resource library entry with non-overwriting file or link.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "resourceType": { "type": "string", "enum": ["video", "image", "pdf", "document", "book", "article", "link", "note"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "tags": { "type": "array" },
+        "externalUrl": { "type": "string", "maxLength": 1000 },
+        "noteContent": { "type": "string", "maxLength": 12000 },
+        "filePath": { "type": "string", "maxLength": 500 },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "byteSize": { "type": "number" },
+        "deletedAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "resourceType", "title", "category", "tags", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Private personal journal or structured review.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "entryType": { "type": "string", "enum": ["daily_journal", "daily_review", "weekly_review", "monthly_review", "reflection", "lesson_learned", "achievement"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 20000 },
+        "entryDate": { "type": "string", "maxLength": 32 },
+        "mood": { "type": "string", "maxLength": 40 },
+        "tags": { "type": "array" },
+        "attachments": { "type": "array" },
+        "aiGenerated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "entryType", "title", "content", "entryDate", "tags", "aiGenerated", "createdAt", "updatedAt"]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "User-scheduled personal event stored in UTC.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "eventType": { "type": "string", "enum": ["personal", "study", "workout", "deadline", "reminder"] },
+        "startAt": { "type": "string", "maxLength": 40 },
+        "endAt": { "type": "string", "maxLength": 40 },
+        "allDay": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "eventType", "startAt", "endAt", "allDay", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Deduplicated reminder or system notification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "notificationType": { "type": "string", "enum": ["task_reminder", "habit_reminder", "project_deadline", "goal_milestone", "study_session", "workout_session", "financial_event"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "body": { "type": "string", "maxLength": 1000 },
+        "actionUrl": { "type": "string", "maxLength": 300 },
+        "isRead": { "type": "boolean" },
+        "scheduledFor": { "type": "string", "maxLength": 40 },
+        "dedupeKey": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "notificationType", "title", "body", "isRead", "scheduledFor", "dedupeKey", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable cross-module audit history.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "module": { "type": "string", "maxLength": 64 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 64 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "module", "entityId", "action", "summary", "createdAt"]
+    },
+    "ConnectedAccount": {
+      "title": "ConnectedAccount",
+      "description": "External wallet, exchange (encrypted read-only), or payment provider connection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["waafipay", "salaam_bank", "metamask", "trust_wallet", "binance", "bybit"] },
+        "connectionKind": { "type": "string", "enum": ["local_payment", "evm_wallet", "exchange_readonly", "manual_import"] },
+        "displayLabel": { "type": "string", "maxLength": 120 },
+        "externalIdentifier": { "type": "string", "maxLength": 256 },
+        "encryptedCredentials": { "type": "string", "maxLength": 4000 },
+        "status": { "type": "string", "enum": ["pending_verification", "connected", "verification_failed", "disconnected"] },
+        "balancesSnapshot": { "type": "array" },
+        "lastSyncedAt": { "type": "string", "maxLength": 40 },
+        "lastError": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "provider", "connectionKind", "displayLabel", "status", "createdAt", "updatedAt"]
+    },
+    "AIConversation": {
+      "title": "AIConversation",
+      "description": "AI Life Coach or Fitness Coach conversation thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "coachMode": { "type": "string", "enum": ["life_coach", "goal_planner", "daily_planner", "weekly_review", "fitness_coach"] },
+        "language": { "type": "string", "enum": ["en", "so"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "coachMode", "language", "createdAt", "updatedAt"]
+    },
+    "AIMessage": {
+      "title": "AIMessage",
+      "description": "Message in an AI coach conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "maxLength": 24000 },
+        "proposedActions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "conversationId", "role", "content", "createdAt"]
+    },
+    "AIActionLog": {
+      "title": "AIActionLog",
+      "description": "Audit log for confirmation-gated AI actions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "actionName": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "executed", "failed"] },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actionName", "status", "summary", "createdAt"]
+    },
+    "TradingStrategy": {
+      "title": "TradingStrategy",
+      "description": "User-defined trading strategy.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "LearningGoal": {
+      "title": "LearningGoal",
+      "description": "Learning target and study hour objective.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "targetHours": { "type": "number" },
+        "targetDate": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["active", "completed", "paused"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "categoryName", "status", "createdAt", "updatedAt"]
+    },
+    "LearningNote": {
+      "title": "LearningNote",
+      "description": "Structured study note linked to a course or lesson.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "courseId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 12000 },
+        "tags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "tags", "createdAt", "updatedAt"]
+    },
+    "IntegrationSyncLog": {
+      "title": "IntegrationSyncLog",
+      "description": "Sync attempt record for an external financial connection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "connectedAccountId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["success", "failed"] },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "connectedAccountId", "status", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserRoot" }, "description": "User workspace preferences and settings" },
+    "/users/{userId}/private/{docId}": { "schema": { "$ref": "#/entities/UserPrivateProfile" }, "description": "Owner-only PII profile" },
+    "/users/{userId}/goals/{goalId}": { "schema": { "$ref": "#/entities/Goal" }, "description": "User goals" },
+    "/users/{userId}/goalMilestones/{milestoneId}": { "schema": { "$ref": "#/entities/GoalMilestone" }, "description": "Goal milestones" },
+    "/users/{userId}/goalProgressAudits/{auditId}": { "schema": { "$ref": "#/entities/GoalProgressAudit" }, "description": "Goal progress audit log" },
+    "/users/{userId}/projects/{projectId}": { "schema": { "$ref": "#/entities/Project" }, "description": "User projects" },
+    "/users/{userId}/projectMilestones/{milestoneId}": { "schema": { "$ref": "#/entities/ProjectMilestone" }, "description": "Project milestones" },
+    "/users/{userId}/tasks/{taskId}": { "schema": { "$ref": "#/entities/Task" }, "description": "Tasks with Complete/Failed outcomes" },
+    "/users/{userId}/subtasks/{subtaskId}": { "schema": { "$ref": "#/entities/Subtask" }, "description": "Task subtasks" },
+    "/users/{userId}/taskActivity/{activityId}": { "schema": { "$ref": "#/entities/TaskActivity" }, "description": "Task activity audit history" },
+    "/users/{userId}/habits/{habitId}": { "schema": { "$ref": "#/entities/Habit" }, "description": "User habits" },
+    "/users/{userId}/habitLogs/{logId}": { "schema": { "$ref": "#/entities/HabitLog" }, "description": "Date-keyed habit completions" },
+    "/users/{userId}/financialAccounts/{accountId}": { "schema": { "$ref": "#/entities/FinancialAccount" }, "description": "Financial accounts" },
+    "/users/{userId}/transactions/{transactionId}": { "schema": { "$ref": "#/entities/Transaction" }, "description": "Financial transactions" },
+    "/users/{userId}/transfers/{transferId}": { "schema": { "$ref": "#/entities/Transfer" }, "description": "Internal transfers" },
+    "/users/{userId}/savingsGoals/{savingsGoalId}": { "schema": { "$ref": "#/entities/SavingsGoal" }, "description": "Savings goals" },
+    "/users/{userId}/savingsContributions/{contributionId}": { "schema": { "$ref": "#/entities/SavingsContribution" }, "description": "Savings contributions" },
+    "/users/{userId}/tradingAccounts/{accountId}": { "schema": { "$ref": "#/entities/TradingAccount" }, "description": "Live and prop firm trading accounts" },
+    "/users/{userId}/tradingStrategies/{strategyId}": { "schema": { "$ref": "#/entities/TradingStrategy" }, "description": "Trading strategies" },
+    "/users/{userId}/trades/{tradeId}": { "schema": { "$ref": "#/entities/Trade" }, "description": "Trading journal records" },
+    "/users/{userId}/tradingCashflows/{cashflowId}": { "schema": { "$ref": "#/entities/TradingCashflow" }, "description": "Trading deposits, withdrawals, and fees" },
+    "/users/{userId}/learningGoals/{learningGoalId}": { "schema": { "$ref": "#/entities/LearningGoal" }, "description": "Learning goals" },
+    "/users/{userId}/courses/{courseId}": { "schema": { "$ref": "#/entities/Course" }, "description": "Learning courses and books" },
+    "/users/{userId}/lessons/{lessonId}": { "schema": { "$ref": "#/entities/Lesson" }, "description": "Course lessons" },
+    "/users/{userId}/studySessions/{sessionId}": { "schema": { "$ref": "#/entities/StudySession" }, "description": "Study session logs" },
+    "/users/{userId}/learningNotes/{noteId}": { "schema": { "$ref": "#/entities/LearningNote" }, "description": "Study notes" },
+    "/users/{userId}/workoutPlans/{planId}": { "schema": { "$ref": "#/entities/WorkoutPlan" }, "description": "Workout plans" },
+    "/users/{userId}/workoutSessions/{sessionId}": { "schema": { "$ref": "#/entities/WorkoutSession" }, "description": "Workout tracking sessions" },
+    "/users/{userId}/bodyMeasurements/{measurementId}": { "schema": { "$ref": "#/entities/BodyMeasurement" }, "description": "Private body progress measurements" },
+    "/users/{userId}/resources/{resourceId}": { "schema": { "$ref": "#/entities/ResourceItem" }, "description": "Personal resource library" },
+    "/users/{userId}/journalEntries/{entryId}": { "schema": { "$ref": "#/entities/JournalEntry" }, "description": "Private journal and reviews" },
+    "/users/{userId}/calendarEvents/{eventId}": { "schema": { "$ref": "#/entities/CalendarEvent" }, "description": "Scheduled calendar events" },
+    "/users/{userId}/notifications/{notificationId}": { "schema": { "$ref": "#/entities/NotificationItem" }, "description": "Deduplicated notifications" },
+    "/users/{userId}/activityLogs/{logId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Audit activity log" },
+    "/users/{userId}/connectedAccounts/{connectionId}": { "schema": { "$ref": "#/entities/ConnectedAccount" }, "description": "External financial connections" },
+    "/users/{userId}/syncLogs/{syncId}": { "schema": { "$ref": "#/entities/IntegrationSyncLog" }, "description": "External connection sync logs" },
+    "/users/{userId}/aiConversations/{conversationId}": { "schema": { "$ref": "#/entities/AIConversation" }, "description": "AI coach threads" },
+    "/users/{userId}/aiMessages/{messageId}": { "schema": { "$ref": "#/entities/AIMessage" }, "description": "AI coach messages" },
+    "/users/{userId}/aiActionLogs/{actionLogId}": { "schema": { "$ref": "#/entities/AIActionLog" }, "description": "AI action approval logs" }
+  }
+}

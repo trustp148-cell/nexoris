@@ -1,0 +1,20 @@
+{
+  "name": "nexoris-desktop",
+  "version": "1.0.0",
+  "description": "NEXORIS Desktop Application Shell (Windows, macOS, Linux)",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "build": {
+    "appId": "app.nexoris.personalos",
+    "productName": "NEXORIS",
+    "directories": {
+      "output": "release"
+    },
+    "win": { "target": ["nsis"] },
+    "mac": { "target": ["dmg"] },
+    "linux": { "target": ["AppImage"] }
+  }
+}

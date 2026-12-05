@@ -1,0 +1,852 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'trustp148@gmail.com'
+      );
+    }
+
+    function isValidStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidTagList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function hasCreatedTimestamps(data) {
+      return data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function preservesImmutableOwnerAndCreated(userId) {
+      return incoming().userId == userId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+    }
+
+    function preservesImmutableCreatedOnly(userId) {
+      return incoming().userId == userId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+    }
+
+    // Connectivity probe
+    match /test/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+    }
+
+    // Admin registry (read own admin status only)
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list, write: if false;
+    }
+
+    // Validation Blueprints
+    function isValidUserRoot(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'timezone', 'language', 'theme', 'baseCurrency', 'onboardingCompleted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'displayName', 'timezone', 'language', 'theme', 'baseCurrency', 'weekStartsOn', 'onboardingCompleted', 'aiModel', 'aiConfirmMutations', 'notificationPrefs', 'customGoalCategories', 'customLearningCategories', 'customFinanceCategories', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.displayName, 0, 120) &&
+        isValidStr(data.timezone, 1, 80) &&
+        data.language in ['en', 'so'] &&
+        data.theme in ['light', 'dark', 'system'] &&
+        isValidStr(data.baseCurrency, 3, 3) &&
+        data.onboardingCompleted is bool;
+    }
+
+    function isValidPrivateProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'email', 'avatarUrl', 'targetWeightKg', 'heightCm', 'fitnessGoal', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.email, 3, 254) &&
+        (!('avatarUrl' in data) || isValidStr(data.avatarUrl, 0, 1000)) &&
+        (!('fitnessGoal' in data) || isValidStr(data.fitnessGoal, 0, 120));
+    }
+
+    function isValidGoal(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'category', 'horizon', 'startDate', 'targetDate', 'priority', 'status', 'progressPercent', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'description', 'visionStatement', 'category', 'horizon', 'startDate', 'targetDate', 'priority', 'status', 'progressPercent', 'manualProgressOverride', 'notes', 'attachments', 'deletedAt', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.title, 1, 200) &&
+        isValidStr(data.category, 1, 80) &&
+        data.horizon in ['30_days', '90_days', '1_year', '3_years', '5_years', '10_years', 'custom'] &&
+        isValidStr(data.startDate, 4, 32) &&
+        isValidStr(data.targetDate, 4, 32) &&
+        data.priority in ['low', 'medium', 'high', 'critical'] &&
+        data.status in ['not_started', 'active', 'paused', 'completed', 'failed', 'archived'] &&
+        data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        (!('description' in data) || isValidStr(data.description, 0, 4000)) &&
+        (!('visionStatement' in data) || isValidStr(data.visionStatement, 0, 1000)) &&
+        (!('notes' in data) || isValidStr(data.notes, 0, 8000)) &&
+        (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 20));
+    }
+
+    function isValidGoalMilestone(data, userId) {
+      return data.keys().hasAll(['userId', 'goalId', 'title', 'deadline', 'priority', 'status', 'progressPercent', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'goalId', 'title', 'description', 'deadline', 'priority', 'status', 'progressPercent', 'deletedAt', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidId(data.goalId) &&
+        isValidStr(data.title, 1, 200) &&
+        isValidStr(data.deadline, 4, 32) &&
+        data.priority in ['low', 'medium', 'high', 'critical'] &&
+        data.status in ['pending', 'in_progress', 'completed', 'delayed', 'cancelled'] &&
+        data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100;
+    }
+
+    function isValidGoalProgressAudit(data, userId) {
+      return data.keys().hasAll(['userId', 'goalId', 'previousProgress', 'newProgress', 'source', 'reason', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'goalId', 'previousProgress', 'newProgress', 'source', 'reason', 'createdAt']) &&
+        data.userId == userId &&
+        isValidId(data.goalId) &&
+        data.previousProgress is number &&
+        data.newProgress is number &&
+        data.source in ['auto_recalc', 'manual_override'] &&
+        isValidStr(data.reason, 1, 500);
+    }
+
+    function isValidProject(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'priority', 'status', 'progressPercent', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'goalId', 'milestoneId', 'name', 'description', 'coverImageUrl', 'startDate', 'deadline', 'priority', 'status', 'progressPercent', 'notes', 'attachments', 'deletedAt', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.name, 1, 200) &&
+        data.priority in ['low', 'medium', 'high', 'critical'] &&
+        data.status in ['planning', 'active', 'on_hold', 'completed', 'cancelled'] &&
+        data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        (!('description' in data) || isValidStr(data.description, 0, 4000)) &&
+        (!('coverImageUrl' in data) || isValidStr(data.coverImageUrl, 0, 1000)) &&
+        (!('notes' in data) || isValidStr(data.notes, 0, 8000)) &&
+        (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 30));
+    }
+
+    function isValidProjectMilestone(data, userId) {
+      return data.keys().hasAll(['userId', 'projectId', 'title', 'deadline', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'projectId', 'title', 'deadline', 'status', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidId(data.projectId) &&
+        isValidStr(data.title, 1, 200) &&
+        isValidStr(data.deadline, 4, 32) &&
+        data.status in ['pending', 'in_progress', 'completed', 'delayed'];
+    }
+
+    function isValidTask(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'priority', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'description', 'startDate', 'dueDate', 'priority', 'category', 'status', 'projectId', 'goalId', 'milestoneId', 'estimatedMinutes', 'actualMinutes', 'notes', 'attachments', 'completedAt', 'failedAt', 'deletedAt', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.title, 1, 240) &&
+        data.priority in ['low', 'medium', 'high', 'critical'] &&
+        data.status in ['not_started', 'in_progress', 'completed', 'failed', 'cancelled'] &&
+        (!('description' in data) || isValidStr(data.description, 0, 4000)) &&
+        (!('notes' in data) || isValidStr(data.notes, 0, 8000)) &&
+        (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 20));
+    }
+
+    function isValidSubtask(data, userId) {
+      return data.keys().hasAll(['userId', 'taskId', 'title', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'taskId', 'title', 'status', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidId(data.taskId) &&
+        isValidStr(data.title, 1, 200) &&
+        data.status in ['pending', 'completed', 'failed'];
+    }
+
+    function isValidTaskActivity(data, userId) {
+      return data.keys().hasAll(['userId', 'taskId', 'newStatus', 'actionType', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'taskId', 'previousStatus', 'newStatus', 'actionType', 'reason', 'createdAt']) &&
+        data.userId == userId &&
+        isValidId(data.taskId) &&
+        isValidStr(data.newStatus, 1, 32) &&
+        data.actionType in ['created', 'started', 'completed', 'failed', 'corrected', 'cancelled', 'restored'] &&
+        (!('reason' in data) || isValidStr(data.reason, 0, 500));
+    }
+
+    function isValidHabit(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'category', 'frequencyType', 'startDate', 'priority', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'goalId', 'name', 'description', 'category', 'frequencyType', 'daysOfWeek', 'daysOfMonth', 'intervalDays', 'startDate', 'targetDurationMinutes', 'reminderTime', 'priority', 'isActive', 'deletedAt', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.name, 1, 160) &&
+        isValidStr(data.category, 1, 80) &&
+        data.frequencyType in ['daily', 'weekdays', 'custom_weekly', 'monthly', 'custom_interval'] &&
+        isValidStr(data.startDate, 4, 32) &&
+        data.priority in ['low', 'medium', 'high', 'critical'] &&
+        data.isActive is bool &&
+        (!('daysOfWeek' in data) || (data.daysOfWeek is list && data.daysOfWeek.size() <= 7)) &&
+        (!('daysOfMonth' in data) || (data.daysOfMonth is list && data.daysOfMonth.size() <= 31));
+    }
+
+    function isValidHabitLog(data, userId) {
+      return data.keys().hasAll(['userId', 'habitId', 'logDate', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'habitId', 'logDate', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidId(data.habitId) &&
+        data.logDate is string && data.logDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.status in ['completed', 'missed', 'skipped'] &&
+        (!('notes' in data) || isValidStr(data.notes, 0, 1000));
+    }
+
+    function isValidFinancialAccount(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'accountType', 'currency', 'openingBalance', 'currentBalance', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'name', 'accountType', 'currency', 'openingBalance', 'currentBalance', 'description', 'provider', 'status', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.name, 1, 120) &&
+        data.accountType in ['income', 'expense', 'saving', 'checking', 'cash', 'investment', 'mobile_money'] &&
+        isValidStr(data.currency, 3, 3) &&
+        isValidStr(data.openingBalance, 1, 32) &&
+        isValidStr(data.currentBalance, 1, 32) &&
+        data.status in ['active', 'inactive', 'archived'];
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll(['userId', 'accountId', 'txType', 'title', 'category', 'amount', 'currency', 'exchangeRateToBase', 'baseAmount', 'txDate', 'isInternalTransfer', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'accountId', 'txType', 'title', 'sourceOrPayee', 'category', 'amount', 'currency', 'exchangeRateToBase', 'baseAmount', 'txDate', 'notes', 'isInternalTransfer', 'transferId', 'linkedTradingWithdrawalId', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidId(data.accountId) &&
+        data.txType in ['income', 'expense', 'transfer_in', 'transfer_out', 'savings_contribution', 'savings_withdrawal'] &&
+        isValidStr(data.title, 1, 200) &&
+        isValidStr(data.category, 1, 80) &&
+        isValidStr(data.amount, 1, 32) &&
+        isValidStr(data.currency, 3, 3) &&
+        isValidStr(data.exchangeRateToBase, 1, 32) &&
+        isValidStr(data.baseAmount, 1, 32) &&
+        isValidStr(data.txDate, 4, 40) &&
+        data.isInternalTransfer is bool;
+    }
+
+    function isValidTransfer(data, userId) {
+      return data.keys().hasAll(['userId', 'fromAccountId', 'toAccountId', 'amountSent', 'currencySent', 'amountReceived', 'currencyReceived', 'fxRate', 'transferDate', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'fromAccountId', 'toAccountId', 'amountSent', 'currencySent', 'amountReceived', 'currencyReceived', 'fxRate', 'transferDate', 'notes', 'createdAt']) &&
+        data.userId == userId &&
+        isValidId(data.fromAccountId) &&
+        isValidId(data.toAccountId) &&
+        data.fromAccountId != data.toAccountId &&
+        isValidStr(data.amountSent, 1, 32) &&
+        isValidStr(data.amountReceived, 1, 32);
+    }
+
+    function isValidSavingsGoal(data, userId) {
+      return data.keys().hasAll(['userId', 'accountId', 'name', 'currency', 'targetAmount', 'currentSavedAmount', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'accountId', 'name', 'currency', 'targetAmount', 'currentSavedAmount', 'targetDate', 'status', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidId(data.accountId) &&
+        isValidStr(data.name, 1, 160) &&
+        isValidStr(data.currency, 3, 3) &&
+        isValidStr(data.targetAmount, 1, 32) &&
+        isValidStr(data.currentSavedAmount, 1, 32) &&
+        data.status in ['active', 'completed', 'paused'];
+    }
+
+    function isValidSavingsContribution(data, userId) {
+      return data.keys().hasAll(['userId', 'savingsGoalId', 'entryType', 'amount', 'entryDate', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'savingsGoalId', 'entryType', 'amount', 'entryDate', 'notes', 'createdAt']) &&
+        data.userId == userId &&
+        isValidId(data.savingsGoalId) &&
+        data.entryType in ['contribution', 'withdrawal'] &&
+        isValidStr(data.amount, 1, 32) &&
+        isValidStr(data.entryDate, 4, 40);
+    }
+
+    function isValidTradingAccount(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'accountMode', 'broker', 'currency', 'startingBalance', 'currentBalance', 'currentEquity', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'name', 'accountMode', 'broker', 'currency', 'startingBalance', 'currentBalance', 'currentEquity', 'dailyRiskLimitPct', 'maxRiskLimitPct', 'propFirmName', 'propStage', 'challengePhase', 'dailyLossLimit', 'maxOverallLoss', 'profitTarget', 'highWaterMark', 'currentDrawdown', 'purchaseDate', 'expirationDate', 'status', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.name, 1, 160) &&
+        data.accountMode in ['live', 'prop_firm'] &&
+        isValidStr(data.broker, 1, 120) &&
+        isValidStr(data.currency, 3, 3) &&
+        isValidStr(data.startingBalance, 1, 32) &&
+        isValidStr(data.currentBalance, 1, 32) &&
+        isValidStr(data.currentEquity, 1, 32) &&
+        data.status in ['active', 'inactive', 'breached', 'archived'];
+    }
+
+    function isValidTradingStrategy(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'name', 'description', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.name, 1, 120) &&
+        (!('description' in data) || isValidStr(data.description, 0, 2000));
+    }
+
+    function isValidTrade(data, userId) {
+      return data.keys().hasAll(['userId', 'tradingAccountId', 'pair', 'assetCategory', 'direction', 'status', 'entryPrice', 'positionSize', 'remainingSize', 'contractSize', 'quoteToAccountRate', 'commission', 'swap', 'otherFees', 'realizedPnl', 'unrealizedPnl', 'outcome', 'openedAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'tradingAccountId', 'pair', 'assetCategory', 'direction', 'status', 'entryPrice', 'exitPrice', 'stopLoss', 'takeProfit', 'positionSize', 'remainingSize', 'contractSize', 'quoteToAccountRate', 'commission', 'swap', 'otherFees', 'realizedPnl', 'unrealizedPnl', 'partialCloses', 'strategy', 'riskPercent', 'outcome', 'openedAt', 'closedAt', 'notes', 'screenshots', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidId(data.tradingAccountId) &&
+        isValidStr(data.pair, 1, 32) &&
+        data.assetCategory in ['forex', 'gold', 'crypto'] &&
+        data.direction in ['buy', 'sell'] &&
+        data.status in ['open', 'partially_closed', 'closed'] &&
+        data.outcome in ['win', 'loss', 'breakeven', 'open'] &&
+        isValidStr(data.entryPrice, 1, 32) &&
+        isValidStr(data.positionSize, 1, 32) &&
+        isValidStr(data.realizedPnl, 1, 32) &&
+        (!('partialCloses' in data) || (data.partialCloses is list && data.partialCloses.size() <= 20)) &&
+        (!('screenshots' in data) || (data.screenshots is list && data.screenshots.size() <= 10));
+    }
+
+    function isValidTradingCashflow(data, userId) {
+      return data.keys().hasAll(['userId', 'tradingAccountId', 'flowType', 'amount', 'currency', 'recordedAt', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'tradingAccountId', 'flowType', 'amount', 'currency', 'financeAccountId', 'linkedFinanceTxId', 'recordedAt', 'notes', 'createdAt']) &&
+        data.userId == userId &&
+        isValidId(data.tradingAccountId) &&
+        data.flowType in ['deposit', 'withdrawal', 'fee'] &&
+        isValidStr(data.amount, 1, 32) &&
+        isValidStr(data.currency, 3, 3);
+    }
+
+    function isValidLearningGoal(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'categoryName', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'categoryName', 'targetHours', 'targetDate', 'status', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.title, 1, 200) &&
+        isValidStr(data.categoryName, 1, 80) &&
+        data.status in ['active', 'completed', 'paused'];
+    }
+
+    function isValidCourse(data, userId) {
+      return data.keys().hasAll(['userId', 'itemType', 'categoryGroup', 'categoryName', 'title', 'progressPercent', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'itemType', 'categoryGroup', 'categoryName', 'title', 'description', 'instructor', 'courseUrl', 'totalDurationMinutes', 'totalPages', 'startDate', 'targetDate', 'progressPercent', 'status', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        data.itemType in ['course', 'book'] &&
+        isValidStr(data.categoryGroup, 1, 80) &&
+        isValidStr(data.categoryName, 1, 80) &&
+        isValidStr(data.title, 1, 200) &&
+        data.progressPercent is number && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        data.status in ['active', 'completed', 'paused'];
+    }
+
+    function isValidLesson(data, userId) {
+      return data.keys().hasAll(['userId', 'courseId', 'title', 'isCompleted', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'courseId', 'title', 'durationMinutes', 'isCompleted', 'completedAt', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidId(data.courseId) &&
+        isValidStr(data.title, 1, 200) &&
+        data.isCompleted is bool &&
+        data.sortOrder is number;
+    }
+
+    function isValidStudySession(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'startedAt', 'durationMinutes', 'pagesRead', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'courseId', 'lessonId', 'title', 'startedAt', 'durationMinutes', 'pagesRead', 'notes', 'createdAt']) &&
+        data.userId == userId &&
+        isValidStr(data.title, 1, 200) &&
+        data.durationMinutes is number && data.durationMinutes > 0 &&
+        data.pagesRead is number && data.pagesRead >= 0 &&
+        (!('notes' in data) || isValidStr(data.notes, 0, 8000));
+    }
+
+    function isValidLearningNote(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'content', 'tags', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'courseId', 'title', 'content', 'tags', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.title, 1, 200) &&
+        isValidStr(data.content, 1, 12000) &&
+        isValidTagList(data.tags, 20);
+    }
+
+    function isValidWorkoutPlan(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'scheduleDays', 'isActive', 'aiGenerated', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'name', 'description', 'equipment', 'scheduleDays', 'isActive', 'aiGenerated', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.name, 1, 160) &&
+        data.scheduleDays is list && data.scheduleDays.size() <= 7 &&
+        data.isActive is bool &&
+        data.aiGenerated is bool;
+    }
+
+    function isValidWorkoutSession(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'sessionDate', 'status', 'sets', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'planId', 'title', 'sessionDate', 'durationMinutes', 'status', 'sets', 'notes', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.title, 1, 160) &&
+        data.status in ['scheduled', 'completed', 'skipped'] &&
+        data.sets is list && data.sets.size() <= 60;
+    }
+
+    function isValidBodyMeasurement(data, userId) {
+      return data.keys().hasAll(['userId', 'measuredAt', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'measuredAt', 'weightKg', 'heightCm', 'waistCm', 'chestCm', 'armsCm', 'bodyFatPct', 'photoUrl', 'notes', 'createdAt']) &&
+        data.userId == userId &&
+        isValidStr(data.measuredAt, 4, 32) &&
+        (!('notes' in data) || isValidStr(data.notes, 0, 1000));
+    }
+
+    function isValidResource(data, userId) {
+      return data.keys().hasAll(['userId', 'resourceType', 'title', 'category', 'tags', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'resourceType', 'title', 'description', 'category', 'tags', 'externalUrl', 'noteContent', 'filePath', 'fileName', 'mimeType', 'byteSize', 'deletedAt', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        data.resourceType in ['video', 'image', 'pdf', 'document', 'book', 'article', 'link', 'note'] &&
+        isValidStr(data.title, 1, 200) &&
+        isValidStr(data.category, 1, 80) &&
+        isValidTagList(data.tags, 20) &&
+        (!('noteContent' in data) || isValidStr(data.noteContent, 0, 12000));
+    }
+
+    function isValidJournalEntry(data, userId) {
+      return data.keys().hasAll(['userId', 'entryType', 'title', 'content', 'entryDate', 'tags', 'aiGenerated', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'entryType', 'title', 'content', 'entryDate', 'mood', 'tags', 'attachments', 'aiGenerated', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        data.entryType in ['daily_journal', 'daily_review', 'weekly_review', 'monthly_review', 'reflection', 'lesson_learned', 'achievement'] &&
+        isValidStr(data.title, 1, 200) &&
+        isValidStr(data.content, 1, 20000) &&
+        isValidStr(data.entryDate, 4, 32) &&
+        isValidTagList(data.tags, 20) &&
+        data.aiGenerated is bool;
+    }
+
+    function isValidCalendarEvent(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'eventType', 'startAt', 'endAt', 'allDay', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'description', 'eventType', 'startAt', 'endAt', 'allDay', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.title, 1, 200) &&
+        data.eventType in ['personal', 'study', 'workout', 'deadline', 'reminder'] &&
+        isValidStr(data.startAt, 4, 40) &&
+        isValidStr(data.endAt, 4, 40) &&
+        data.allDay is bool;
+    }
+
+    function isValidNotification(data, userId) {
+      return data.keys().hasAll(['userId', 'notificationType', 'title', 'body', 'isRead', 'scheduledFor', 'dedupeKey', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'notificationType', 'title', 'body', 'actionUrl', 'isRead', 'scheduledFor', 'dedupeKey', 'createdAt']) &&
+        data.userId == userId &&
+        data.notificationType in ['task_reminder', 'habit_reminder', 'project_deadline', 'goal_milestone', 'study_session', 'workout_session', 'financial_event'] &&
+        isValidStr(data.title, 1, 200) &&
+        isValidStr(data.body, 1, 1000) &&
+        data.isRead is bool &&
+        isValidStr(data.dedupeKey, 1, 180);
+    }
+
+    function isValidActivityLog(data, userId) {
+      return data.keys().hasAll(['userId', 'module', 'entityId', 'action', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'module', 'entityId', 'action', 'summary', 'createdAt']) &&
+        data.userId == userId &&
+        isValidStr(data.module, 1, 64) &&
+        isValidId(data.entityId) &&
+        isValidStr(data.action, 1, 64) &&
+        isValidStr(data.summary, 1, 500);
+    }
+
+    function isValidConnectedAccount(data, userId) {
+      return data.keys().hasAll(['userId', 'provider', 'connectionKind', 'displayLabel', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'provider', 'connectionKind', 'displayLabel', 'externalIdentifier', 'encryptedCredentials', 'status', 'balancesSnapshot', 'lastSyncedAt', 'lastError', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        data.provider in ['waafipay', 'salaam_bank', 'metamask', 'trust_wallet', 'binance', 'bybit'] &&
+        data.connectionKind in ['local_payment', 'evm_wallet', 'exchange_readonly', 'manual_import'] &&
+        isValidStr(data.displayLabel, 1, 120) &&
+        data.status in ['pending_verification', 'connected', 'verification_failed', 'disconnected'] &&
+        (!('balancesSnapshot' in data) || (data.balancesSnapshot is list && data.balancesSnapshot.size() <= 50));
+    }
+
+    function isValidSyncLog(data, userId) {
+      return data.keys().hasAll(['userId', 'connectedAccountId', 'status', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'connectedAccountId', 'status', 'summary', 'createdAt']) &&
+        data.userId == userId &&
+        isValidId(data.connectedAccountId) &&
+        data.status in ['success', 'failed'] &&
+        isValidStr(data.summary, 1, 500);
+    }
+
+    function isValidAIConversation(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'coachMode', 'language', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'coachMode', 'language', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidStr(data.title, 1, 200) &&
+        data.coachMode in ['life_coach', 'goal_planner', 'daily_planner', 'weekly_review', 'fitness_coach'] &&
+        data.language in ['en', 'so'];
+    }
+
+    function isValidAIMessage(data, userId) {
+      return data.keys().hasAll(['userId', 'conversationId', 'role', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'conversationId', 'role', 'content', 'proposedActions', 'createdAt']) &&
+        data.userId == userId &&
+        isValidId(data.conversationId) &&
+        data.role in ['user', 'assistant'] &&
+        isValidStr(data.content, 1, 24000) &&
+        (!('proposedActions' in data) || (data.proposedActions is list && data.proposedActions.size() <= 20));
+    }
+
+    function isValidAIActionLog(data, userId) {
+      return data.keys().hasAll(['userId', 'actionName', 'status', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'conversationId', 'actionName', 'status', 'summary', 'createdAt']) &&
+        data.userId == userId &&
+        isValidStr(data.actionName, 1, 80) &&
+        data.status in ['pending', 'approved', 'rejected', 'executed', 'failed'] &&
+        isValidStr(data.summary, 1, 500);
+    }
+
+    // User Workspace Root
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserRoot(incoming(), userId) && hasCreatedTimestamps(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserRoot(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'timezone', 'language', 'theme', 'baseCurrency', 'weekStartsOn', 'onboardingCompleted', 'aiModel', 'aiConfirmMutations', 'notificationPrefs', 'customGoalCategories', 'customLearningCategories', 'customFinanceCategories', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Private PII Profile
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(docId) && isValidPrivateProfile(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(docId) && isValidPrivateProfile(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'avatarUrl', 'targetWeightKg', 'heightCm', 'fitnessGoal', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+
+      match /goals/{goalId} {
+        allow get: if isOwner(userId) && isValidId(goalId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(goalId) && isValidGoal(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(goalId) && isValidGoal(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'visionStatement', 'category', 'horizon', 'startDate', 'targetDate', 'priority', 'status', 'progressPercent', 'manualProgressOverride', 'notes', 'attachments', 'deletedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(goalId);
+      }
+
+      match /goalMilestones/{milestoneId} {
+        allow get: if isOwner(userId) && isValidId(milestoneId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(milestoneId) && isValidGoalMilestone(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(milestoneId) && isValidGoalMilestone(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'deadline', 'priority', 'status', 'progressPercent', 'deletedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(milestoneId);
+      }
+
+      match /goalProgressAudits/{auditId} {
+        allow get: if isOwner(userId) && isValidId(auditId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(auditId) && isValidGoalProgressAudit(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(auditId);
+      }
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(projectId) && isValidProject(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(projectId) && isValidProject(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['goalId', 'milestoneId', 'name', 'description', 'coverImageUrl', 'startDate', 'deadline', 'priority', 'status', 'progressPercent', 'notes', 'attachments', 'deletedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      match /projectMilestones/{milestoneId} {
+        allow get: if isOwner(userId) && isValidId(milestoneId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(milestoneId) && isValidProjectMilestone(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(milestoneId) && isValidProjectMilestone(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'deadline', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(milestoneId);
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(taskId) && isValidTask(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(taskId) && isValidTask(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'startDate', 'dueDate', 'priority', 'category', 'status', 'projectId', 'goalId', 'milestoneId', 'estimatedMinutes', 'actualMinutes', 'notes', 'attachments', 'completedAt', 'failedAt', 'deletedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /subtasks/{subtaskId} {
+        allow get: if isOwner(userId) && isValidId(subtaskId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(subtaskId) && isValidSubtask(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(subtaskId) && isValidSubtask(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(subtaskId);
+      }
+
+      match /taskActivity/{activityId} {
+        allow get: if isOwner(userId) && isValidId(activityId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(activityId) && isValidTaskActivity(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(activityId);
+      }
+
+      match /habits/{habitId} {
+        allow get: if isOwner(userId) && isValidId(habitId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(habitId) && isValidHabit(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(habitId) && isValidHabit(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['goalId', 'name', 'description', 'category', 'frequencyType', 'daysOfWeek', 'daysOfMonth', 'intervalDays', 'startDate', 'targetDurationMinutes', 'reminderTime', 'priority', 'isActive', 'deletedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(habitId);
+      }
+
+      match /habitLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(logId) && isValidHabitLog(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(logId) && isValidHabitLog(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /financialAccounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(accountId) && isValidFinancialAccount(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(accountId) && isValidFinancialAccount(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'accountType', 'currency', 'currentBalance', 'description', 'provider', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(transactionId) && isValidTransaction(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(transactionId) && isValidTransaction(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'sourceOrPayee', 'category', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      match /transfers/{transferId} {
+        allow get: if isOwner(userId) && isValidId(transferId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(transferId) && isValidTransfer(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(transferId);
+      }
+
+      match /savingsGoals/{savingsGoalId} {
+        allow get: if isOwner(userId) && isValidId(savingsGoalId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(savingsGoalId) && isValidSavingsGoal(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(savingsGoalId) && isValidSavingsGoal(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetAmount', 'currentSavedAmount', 'targetDate', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(savingsGoalId);
+      }
+
+      match /savingsContributions/{contributionId} {
+        allow get: if isOwner(userId) && isValidId(contributionId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(contributionId) && isValidSavingsContribution(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(contributionId);
+      }
+
+      match /tradingAccounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(accountId) && isValidTradingAccount(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(accountId) && isValidTradingAccount(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'broker', 'currentBalance', 'currentEquity', 'dailyRiskLimitPct', 'maxRiskLimitPct', 'propFirmName', 'propStage', 'challengePhase', 'dailyLossLimit', 'maxOverallLoss', 'profitTarget', 'highWaterMark', 'currentDrawdown', 'purchaseDate', 'expirationDate', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /tradingStrategies/{strategyId} {
+        allow get: if isOwner(userId) && isValidId(strategyId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(strategyId) && isValidTradingStrategy(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(strategyId) && isValidTradingStrategy(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(strategyId);
+      }
+
+      match /trades/{tradeId} {
+        allow get: if isOwner(userId) && isValidId(tradeId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(tradeId) && isValidTrade(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(tradeId) && isValidTrade(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'exitPrice', 'stopLoss', 'takeProfit', 'remainingSize', 'commission', 'swap', 'otherFees', 'realizedPnl', 'unrealizedPnl', 'partialCloses', 'strategy', 'riskPercent', 'outcome', 'closedAt', 'notes', 'screenshots', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(tradeId);
+      }
+
+      match /tradingCashflows/{cashflowId} {
+        allow get: if isOwner(userId) && isValidId(cashflowId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(cashflowId) && isValidTradingCashflow(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(cashflowId);
+      }
+
+      match /learningGoals/{learningGoalId} {
+        allow get: if isOwner(userId) && isValidId(learningGoalId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(learningGoalId) && isValidLearningGoal(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(learningGoalId) && isValidLearningGoal(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'categoryName', 'targetHours', 'targetDate', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(learningGoalId);
+      }
+
+      match /courses/{courseId} {
+        allow get: if isOwner(userId) && isValidId(courseId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(courseId) && isValidCourse(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(courseId) && isValidCourse(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'instructor', 'courseUrl', 'totalDurationMinutes', 'totalPages', 'startDate', 'targetDate', 'progressPercent', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(courseId);
+      }
+
+      match /lessons/{lessonId} {
+        allow get: if isOwner(userId) && isValidId(lessonId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(lessonId) && isValidLesson(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(lessonId) && isValidLesson(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'durationMinutes', 'isCompleted', 'completedAt', 'sortOrder', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(lessonId);
+      }
+
+      match /studySessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(sessionId) && isValidStudySession(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /learningNotes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(noteId) && isValidLearningNote(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(noteId) && isValidLearningNote(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['courseId', 'title', 'content', 'tags', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+
+      match /workoutPlans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(planId) && isValidWorkoutPlan(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(planId) && isValidWorkoutPlan(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'equipment', 'scheduleDays', 'isActive', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /workoutSessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(sessionId) && isValidWorkoutSession(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(sessionId) && isValidWorkoutSession(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'sessionDate', 'durationMinutes', 'status', 'sets', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /bodyMeasurements/{measurementId} {
+        allow get: if isOwner(userId) && isValidId(measurementId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(measurementId) && isValidBodyMeasurement(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(measurementId);
+      }
+
+      match /resources/{resourceId} {
+        allow get: if isOwner(userId) && isValidId(resourceId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(resourceId) && isValidResource(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(resourceId) && isValidResource(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'tags', 'externalUrl', 'noteContent', 'deletedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(resourceId);
+      }
+
+      match /journalEntries/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(entryId) && isValidJournalEntry(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(entryId) && isValidJournalEntry(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['entryType', 'title', 'content', 'entryDate', 'mood', 'tags', 'attachments', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /calendarEvents/{eventId} {
+        allow get: if isOwner(userId) && isValidId(eventId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(eventId) && isValidCalendarEvent(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(eventId) && isValidCalendarEvent(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'eventType', 'startAt', 'endAt', 'allDay', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(eventId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(notificationId) && isValidNotification(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if isOwner(userId) && isValidId(notificationId) && isValidNotification(incoming(), userId) && preservesImmutableCreatedOnly(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+
+      match /activityLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(logId) && isValidActivityLog(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /connectedAccounts/{connectionId} {
+        allow get: if isOwner(userId) && isValidId(connectionId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(connectionId) && isValidConnectedAccount(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(connectionId) && isValidConnectedAccount(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayLabel', 'externalIdentifier', 'encryptedCredentials', 'status', 'balancesSnapshot', 'lastSyncedAt', 'lastError', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(connectionId);
+      }
+
+      match /syncLogs/{syncId} {
+        allow get: if isOwner(userId) && isValidId(syncId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(syncId) && isValidSyncLog(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(syncId);
+      }
+
+      match /aiConversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(conversationId) && isValidAIConversation(incoming(), userId) && hasCreatedTimestamps(incoming());
+        allow update: if isOwner(userId) && isValidId(conversationId) && isValidAIConversation(incoming(), userId) && preservesImmutableOwnerAndCreated(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'coachMode', 'language', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(conversationId);
+      }
+
+      match /aiMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(messageId) && isValidAIMessage(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /aiActionLogs/{actionLogId} {
+        allow get: if isOwner(userId) && isValidId(actionLogId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(actionLogId) && isValidAIActionLog(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if isOwner(userId) && isValidId(actionLogId) && isValidAIActionLog(incoming(), userId) && preservesImmutableCreatedOnly(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary']);
+        allow delete: if isOwner(userId) && isValidId(actionLogId);
+      }
+    }
+  }
+}
