@@ -7,7 +7,7 @@ import { newRecordId, useUserCollection } from '../hooks/useUserCollection';
 import { Modal } from '../components/Modal';
 import { db } from '../lib/firebase';
 import { uploadUserFile } from '../lib/api';
-import { addDecimal, subDecimal } from '../engines/finance';
+import { addDecimal, computeBaseAmount, subDecimal } from '../engines/finance';
 import {
   calculateTradePnl,
   computeTradingAnalytics,
@@ -26,7 +26,7 @@ import type {
 } from '../types/nexoris';
 
 export const TradingPage: React.FC = () => {
-  const { user, timezone } = useAuth();
+  const { user, timezone, baseCurrency } = useAuth();
   const todayYmd = useMemo(() => getUserLocalDateString(new Date(), timezone), [timezone]);
 
   const { items: accounts, createItem: createTradingAccount, updateItem: updateTradingAccount } =
@@ -81,6 +81,7 @@ export const TradingPage: React.FC = () => {
   const [cfType, setCfType] = useState<'deposit' | 'withdrawal' | 'fee'>('withdrawal');
   const [cfAmount, setCfAmount] = useState('');
   const [cfFinAccountId, setCfFinAccountId] = useState('');
+  const [cfFinanceFxRate, setCfFinanceFxRate] = useState('');
 
   const analytics = useMemo(() => {
     const startCap = accounts.reduce((sum, a) => sum + Number(a.startingBalance || 0), 0);
@@ -274,21 +275,36 @@ export const TradingPage: React.FC = () => {
     const trAcc = accounts.find((a) => a.id === (cfAccountId || accounts[0]?.id));
     if (!trAcc) return;
 
+    const amountValue = Number(cfAmount);
+    if (!Number.isFinite(amountValue) || amountValue <= 0) {
+      window.alert('Enter a cashflow amount greater than zero.');
+      return;
+    }
+
     const cfId = newRecordId();
     const linkedFinAcc =
       cfType === 'withdrawal' && cfFinAccountId
         ? finAccounts.find((fa) => fa.id === cfFinAccountId)
         : undefined;
 
-    // Deduplication check before posting Trading Withdrawal -> Finance Income
-    const alreadySynced = linkedFinAcc
-      ? finTx.some((tx) => tx.linkedTradingWithdrawalId === cfId)
-      : false;
+    if (linkedFinAcc && linkedFinAcc.currency !== trAcc.currency) {
+      window.alert('The selected Finance account uses a different currency. Choose an account in the trading account currency or record the payout without linking it.');
+      return;
+    }
+    const financeFxRate = linkedFinAcc
+      ? linkedFinAcc.currency === baseCurrency && !cfFinanceFxRate.trim()
+        ? '1'
+        : cfFinanceFxRate.trim()
+      : '1';
+    if (linkedFinAcc && (!Number.isFinite(Number(financeFxRate)) || Number(financeFxRate) <= 0)) {
+      window.alert(`Enter a valid ${linkedFinAcc.currency} to ${baseCurrency} conversion rate.`);
+      return;
+    }
 
     const batch = writeBatch(db);
     let linkedTxId: string | undefined;
 
-    if (linkedFinAcc && !alreadySynced) {
+    if (linkedFinAcc) {
       linkedTxId = newRecordId();
       batch.set(doc(db, 'users', user.uid, 'transactions', linkedTxId), {
         userId: user.uid,
@@ -299,8 +315,8 @@ export const TradingPage: React.FC = () => {
         category: 'Trading Profit',
         amount: Number(cfAmount).toFixed(2),
         currency: linkedFinAcc.currency,
-        exchangeRateToBase: '1',
-        baseAmount: Number(cfAmount).toFixed(2),
+        exchangeRateToBase: financeFxRate,
+        baseAmount: computeBaseAmount(Number(cfAmount).toFixed(2), financeFxRate),
         txDate: todayYmd,
         isInternalTransfer: false,
         linkedTradingWithdrawalId: cfId,
@@ -1020,6 +1036,23 @@ export const TradingPage: React.FC = () => {
                     </option>
                   ))}
               </select>
+            </div>
+          )}
+          {cfType === 'withdrawal' && cfFinAccountId && finAccounts.find((fa) => fa.id === cfFinAccountId)?.currency !== baseCurrency && (
+            <div>
+              <label className="block text-xs font-medium mb-1">
+                {finAccounts.find((fa) => fa.id === cfFinAccountId)?.currency} to {baseCurrency} rate
+              </label>
+              <input
+                type="number"
+                min="0.00000001"
+                step="any"
+                required
+                value={cfFinanceFxRate}
+                onChange={(e) => setCfFinanceFxRate(e.target.value)}
+                placeholder="Enter verified FX rate"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
             </div>
           )}
           <div className="flex justify-end gap-2 pt-2">
