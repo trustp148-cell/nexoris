@@ -4,12 +4,13 @@ import { decryptSecretPayload, encryptSecretPayload } from './cryptoVault.ts';
 import { recordServerError } from './health.ts';
 
 const EXTERNAL_REQUEST_TIMEOUT_MS = 15_000;
+const nativeFetch = fetch;
 
 async function fetchExternal(
   input: Parameters<typeof fetch>[0],
   init: Parameters<typeof fetch>[1] = {},
 ): ReturnType<typeof fetch> {
-  return fetchExternal(input, {
+  return nativeFetch(input, {
     ...init,
     signal: init?.signal ?? AbortSignal.timeout(EXTERNAL_REQUEST_TIMEOUT_MS),
   });
