@@ -62,7 +62,7 @@ async function startServer() {
         return;
       }
       try {
-        const result = await verifyAndEncryptExchange(parsed.data);
+        const result = await verifyAndEncryptExchange(parsed.data, req.user!.uid);
         res.json(result);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Exchange verification failed.';
@@ -82,7 +82,7 @@ async function startServer() {
         return;
       }
       try {
-        const result = await syncEncryptedExchange(parsed.data);
+        const result = await syncEncryptedExchange(parsed.data, req.user!.uid);
         res.json(result);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Exchange sync failed.';
