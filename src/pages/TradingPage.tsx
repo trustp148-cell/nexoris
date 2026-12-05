@@ -64,6 +64,7 @@ export const TradingPage: React.FC = () => {
   const [stopLoss, setStopLoss] = useState('');
   const [takeProfit, setTakeProfit] = useState('');
   const [positionSize, setPositionSize] = useState('0.10');
+  const [quoteToAccountRateInput, setQuoteToAccountRateInput] = useState('1');
   const [commission, setCommission] = useState('0');
   const [swap, setSwap] = useState('0');
   const [otherFees, setOtherFees] = useState('0');
@@ -120,6 +121,11 @@ export const TradingPage: React.FC = () => {
     if (!acc) return;
 
     const spec = getDefaultInstrumentSpec(pair, assetCategory);
+    const quoteRate = Number(quoteToAccountRateInput);
+    if (!Number.isFinite(quoteRate) || quoteRate <= 0) {
+      window.alert('Enter a valid quote-currency to account-currency conversion rate greater than zero.');
+      return;
+    }
     const isClosed = Boolean(exitPrice.trim());
     let realizedPnl = '0.00';
     let outcome: TradeItem['outcome'] = 'open';
@@ -131,7 +137,7 @@ export const TradingPage: React.FC = () => {
         exitPrice,
         positionSize,
         contractSize: spec.contractSize,
-        quoteToAccountRate: '1',
+        quoteToAccountRate: quoteToAccountRateInput,
         commission,
         swap,
         otherFees,
@@ -770,6 +776,19 @@ export const TradingPage: React.FC = () => {
                 value={positionSize}
                 onChange={(e) => setPositionSize(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Quote → Account FX Rate</label>
+              <input
+                type="number"
+                min="0.00000001"
+                step="any"
+                required
+                value={quoteToAccountRateInput}
+                onChange={(e) => setQuoteToAccountRateInput(e.target.value)}
+                className="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                aria-label="Quote currency to trading account currency conversion rate"
               />
             </div>
           </div>
