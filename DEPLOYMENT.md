@@ -4,8 +4,14 @@
 Set the following environment variables on your server runtime (never expose secrets in `VITE_*` client vars):
 - `GEMINI_API_KEY`: Google Gemini API key for the AI Life & Fitness Coach (`/api/ai/coach`).
 - `APP_URL`: Public origin URL of the hosted web application.
-- `ENCRYPTION_MASTER_KEY`: 32+ character master secret used by `src/server/cryptoVault.ts` for AES-256-GCM encryption of Binance/Bybit read-only API credentials.
+- `ENCRYPTION_MASTER_KEY`: **Required before exchange connections are enabled.** Generate a stable 32-byte key with `openssl rand -hex 32` and store it in the server secret manager. Never commit it, expose it as a `VITE_*` variable, or rotate it without first migrating/reconnecting encrypted exchange credentials. Keep the same key across restarts and deployments.
 - `WAAFIPAY_MERCHANT_UID`, `WAAFIPAY_API_USER_ID`, `WAAFIPAY_API_KEY` (optional): Required only when official WaafiPay merchant API onboarding is approved.
+
+### Required production checks
+- Run on Node.js `>=22.18.0` (or use the supported Bun runtime) for the Vite 8 / TypeScript server toolchain.
+- Persist `storage/uploads` on durable private storage; the built-in local-disk vault is not suitable for ephemeral serverless instances or horizontally scaled replicas.
+- Back up Firestore and the upload directory together. The application currently stores file bytes on the server filesystem and metadata/references in Firestore.
+- Configure HTTPS at the edge and restrict access to server secrets to the runtime identity only.
 
 ## 2. Firebase Console Prerequisites
 - **Google Sign-In**: Enabled via `firebase-applet-config.json` project (`ai-studio-applet-webapp-a616d`).
