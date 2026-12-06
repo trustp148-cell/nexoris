@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { deleteField } from 'firebase/firestore';
+import { deleteField } from '../lib/firestore';
 import {
   AlertTriangle,
   CheckCircle2,

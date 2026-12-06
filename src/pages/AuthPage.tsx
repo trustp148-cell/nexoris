@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Monitor, Moon, Sun, Shield, CheckCircle2, Mail } from 'lucide-react';
 import {
   resendVerificationEmail,
   resetUserPassword,
   signInWithEmail,
   signInWithGoogle,
+  isGoogleProviderEnabled,
   signOutUser,
   signUpWithEmail,
 } from '../lib/firebase';
@@ -16,8 +17,10 @@ export const AuthPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
 
   const cycleTheme = () => {
     const next = theme === 'light' ? 'dark' : theme === 'dark' ? 'system' : 'light';
@@ -25,31 +28,34 @@ export const AuthPage: React.FC = () => {
   };
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
 
-  const formatFirebaseError = (err: unknown) => {
+  useEffect(() => {
+    let active = true;
+    void isGoogleProviderEnabled()
+      .then((enabled) => { if (active) setGoogleEnabled(enabled); })
+      .catch(() => { if (active) setGoogleEnabled(false); });
+    return () => { active = false; };
+  }, []);
+
+  const formatAuthError = (err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('auth/operation-not-allowed')) {
-      return 'Email/Password sign-in is not yet enabled in Firebase Authentication Console. Enable Email/Password in Firebase Console -> Authentication -> Sign-in method, or use Google Sign-In.';
-    }
-    if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password')) {
-      return 'Invalid email or password.';
-    }
-    if (msg.includes('auth/email-already-in-use')) {
-      return 'An account with this email already exists.';
-    }
-    if (msg.includes('auth/weak-password')) {
-      return 'Password must be at least 6 characters.';
-    }
+    const normalized = msg.toLowerCase();
+    if (normalized.includes('invalid login credentials') || normalized.includes('invalid_credentials')) return 'Invalid email or password.';
+    if (normalized.includes('user already registered') || normalized.includes('user_already_exists')) return 'An account with this email already exists.';
+    if (normalized.includes('password should be at least') || normalized.includes('weak_password')) return 'Password must be at least 6 characters.';
+    if (normalized.includes('email not confirmed')) return 'Please verify your email address before signing in.';
+    if (normalized.includes('provider is not enabled') || normalized.includes('unsupported provider')) return 'This sign-in provider is not enabled in Supabase Auth settings yet.';
     return msg;
   };
 
   const handleGoogle = async () => {
     setError(null);
     setNotice(null);
+    setVerificationEmail(null);
     setBusy(true);
     try {
       await signInWithGoogle();
     } catch (err) {
-      setError(formatFirebaseError(err));
+      setError(formatAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -62,9 +68,11 @@ export const AuthPage: React.FC = () => {
     setBusy(true);
     try {
       if (mode === 'signin') {
+        setVerificationEmail(null);
         await signInWithEmail(email.trim(), password);
       } else if (mode === 'signup') {
         await signUpWithEmail(email.trim(), password);
+        setVerificationEmail(email.trim());
         setNotice(
           'Account created. Please check your inbox and click the verification link before continuing.',
         );
@@ -73,13 +81,13 @@ export const AuthPage: React.FC = () => {
         setNotice('Password reset instructions have been sent to your email.');
       }
     } catch (err) {
-      setError(formatFirebaseError(err));
+      setError(formatAuthError(err));
     } finally {
       setBusy(false);
     }
   };
 
-  if (user && !user.emailVerified) {
+  if ((user && !user.emailVerified) || verificationEmail) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
         <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
@@ -91,7 +99,7 @@ export const AuthPage: React.FC = () => {
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400">
             NEXORIS requires email verification to protect your workspace. We sent a verification link
-            to <span className="font-medium text-slate-900 dark:text-slate-200">{user.email}</span>.
+            to <span className="font-medium text-slate-900 dark:text-slate-200">{user?.email || verificationEmail}</span>.
           </p>
           {notice && (
             <div className="text-xs rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 p-3">
@@ -116,10 +124,10 @@ export const AuthPage: React.FC = () => {
               onClick={async () => {
                 setError(null);
                 try {
-                  await resendVerificationEmail();
+                  await resendVerificationEmail(verificationEmail || user?.email || undefined);
                   setNotice('Verification email resent.');
                 } catch (err) {
-                  setError(formatFirebaseError(err));
+                  setError(formatAuthError(err));
                 }
               }}
               className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
@@ -218,11 +226,11 @@ export const AuthPage: React.FC = () => {
 
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || !googleEnabled}
               onClick={() => void handleGoogle()}
               className="w-full py-2.5 px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-sm font-medium flex items-center justify-center gap-2"
             >
-              <span>Continue with Google</span>
+              <span>{googleEnabled ? 'Continue with Google' : 'Google sign-in setup required'}</span>
             </button>
 
             <div className="relative flex items-center justify-center">

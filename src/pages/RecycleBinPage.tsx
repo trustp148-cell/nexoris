@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { deleteField } from 'firebase/firestore';
+import { deleteField } from '../lib/firestore';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { useUserCollection } from '../hooks/useUserCollection';
 import type {

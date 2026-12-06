@@ -195,7 +195,7 @@ export const AICoachPage: React.FC = () => {
           message: trimmed,
           coachMode: activeMode,
           language: activeLang,
-          preferredModel: workspace?.aiModel || 'gemini-4-hydrogen',
+          preferredModel: workspace?.aiModel || 'gpt-4.1-mini',
           history: convMessages.slice(-12).map((m) => ({ role: m.role, content: m.content })),
           contextSnapshot: buildContextSnapshot(),
         }),

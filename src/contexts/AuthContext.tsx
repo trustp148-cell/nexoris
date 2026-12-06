@@ -1,17 +1,18 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import type { SupabaseUser } from '../lib/supabase';
+import { doc, onSnapshot, serverTimestamp, setDoc } from '../lib/firestore';
 import {
   OperationType,
   auth,
   db,
   handleFirestoreError,
   testFirestoreConnection,
+  onAuthStateChanged,
 } from '../lib/firebase';
 import type { LanguageCode, ThemeMode, UserPrivateProfile, UserWorkspace } from '../types/nexoris';
 
 interface AuthContextValue {
-  user: User | null;
+  user: SupabaseUser | null;
   authReady: boolean;
   workspace: UserWorkspace | null;
   privateProfile: UserPrivateProfile | null;
@@ -40,7 +41,7 @@ function applyThemeToDom(theme: ThemeMode) {
 const DEFAULT_THEME_KEY = 'nexoris_theme_pref';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<SupabaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [workspace, setWorkspace] = useState<UserWorkspace | null>(null);
   const [privateProfile, setPrivateProfile] = useState<UserPrivateProfile | null>(null);
@@ -99,7 +100,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             baseCurrency: 'USD',
             weekStartsOn: 1,
             onboardingCompleted: false,
-            aiModel: 'gemini-4-hydrogen',
+            aiModel: 'gpt-4.1-mini',
             aiConfirmMutations: true,
             notificationPrefs: {
               tasks: true,

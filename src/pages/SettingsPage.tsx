@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { collection, deleteDoc, doc, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, writeBatch } from '../lib/firestore';
 import { Download, KeyRound, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -54,7 +54,7 @@ export const SettingsPage: React.FC = () => {
   const [timezone, setTimezone] = useState(workspace?.timezone || 'UTC');
   const [language, setLanguage] = useState<LanguageCode>(workspace?.language || 'en');
   const [baseCurrency, setBaseCurrency] = useState(workspace?.baseCurrency || 'USD');
-  const [aiModel, setAiModel] = useState(workspace?.aiModel || 'gemini-4-hydrogen');
+  const [aiModel, setAiModel] = useState(workspace?.aiModel || 'gpt-4.1-mini');
   const [prefs, setPrefs] = useState(
     workspace?.notificationPrefs ?? {
       tasks: true,
@@ -70,6 +70,7 @@ export const SettingsPage: React.FC = () => {
   const [msg, setMsg] = useState<string | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,6 +114,56 @@ export const SettingsPage: React.FC = () => {
     a.download = `nexoris-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+
+  const importWorkspaceJson = async (file: File) => {
+    if (!user) throw new Error('Sign in before importing workspace data.');
+    if (!window.confirm('Import this NEXORIS backup into the current account? Records with matching IDs will be replaced.')) return;
+    setImporting(true);
+    try {
+      const bundle = JSON.parse(await file.text()) as {
+        workspace?: Record<string, unknown>;
+        privateProfile?: Record<string, unknown>;
+        collections?: Record<string, Array<Record<string, unknown>>>;
+      };
+      if (!bundle || !bundle.collections || typeof bundle.collections !== 'object') {
+        throw new Error('This is not a valid NEXORIS workspace export.');
+      }
+      const normalize = (value: any): any => {
+        if (Array.isArray(value)) return value.map(normalize);
+        if (!value || typeof value !== 'object') return value;
+        if (typeof value.seconds === 'number' && Object.keys(value).every((key) => key === 'seconds' || key === 'nanoseconds')) {
+          return new Date(value.seconds * 1000 + Math.floor((value.nanoseconds || 0) / 1_000_000)).toISOString();
+        }
+        const output: Record<string, unknown> = {};
+        for (const [key, child] of Object.entries(value)) output[key] = normalize(child);
+        return output;
+      };
+      if (bundle.workspace) await updateWorkspace({ ...normalize(bundle.workspace), userId: user.uid } as any);
+      if (bundle.privateProfile) await updatePrivateProfile({ ...normalize(bundle.privateProfile), userId: user.uid } as any);
+
+      let importedCount = 0;
+      for (const colName of EXPORT_COLLECTIONS) {
+        const records = bundle.collections[colName];
+        if (!Array.isArray(records) || records.length === 0) continue;
+        for (let offset = 0; offset < records.length; offset += 200) {
+          const batch = writeBatch(db);
+          for (const record of records.slice(offset, offset + 200)) {
+            const id = typeof record?.id === 'string' ? record.id : '';
+            if (!id) continue;
+            const data = normalize(record);
+            delete data.id;
+            delete data.userId;
+            batch.set(doc(db, 'users', user.uid, colName, id), { ...data, userId: user.uid });
+            importedCount += 1;
+          }
+          await batch.commit();
+        }
+      }
+      setMsg('Workspace import completed: ' + importedCount + ' records restored. Check file attachments separately if they were stored outside the JSON export.');
+    } finally {
+      setImporting(false);
+    }
   };
 
   const exportTasksCsv = async () => {
@@ -279,9 +330,9 @@ export const SettingsPage: React.FC = () => {
               onChange={(e) => setAiModel(e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             >
-              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Default)</option>
-              <option value="gemini-4-neon">Gemini 4 Neon (Fast)</option>
-              <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite</option>
+              <option value="gpt-4.1-mini">GPT-4.1 mini (Default)</option>
+              <option value="gpt-4.1">GPT-4.1</option>
+              <option value="gpt-4o-mini">GPT-4o mini</option>
             </select>
           </div>
         </div>
@@ -340,6 +391,20 @@ export const SettingsPage: React.FC = () => {
             <Download className="w-3.5 h-3.5" />
             Export Full Workspace (JSON)
           </button>
+          <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            {importing ? 'Importing...' : 'Import Workspace (JSON)'}
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              disabled={importing}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void importWorkspaceJson(file).catch((err) => setMsg(err instanceof Error ? err.message : 'Workspace import failed.')).finally(() => { event.target.value = ''; });
+              }}
+            />
+          </label>
           <button
             type="button"
             onClick={() => void exportTasksCsv().catch((err) => setMsg(err instanceof Error ? err.message : 'Task export failed.'))}
@@ -364,7 +429,7 @@ export const SettingsPage: React.FC = () => {
         onClose={() => setDeleteConfirmOpen(false)}
         onConfirm={() => void handleDeleteWorkspace()}
         title="Delete All Workspace Data"
-        message="This permanently deletes all NEXORIS workspace records and uploaded files for this user, including finance, trading, learning, and journal data. It does not delete the Firebase sign-in account. This cannot be undone."
+        message="This permanently deletes all NEXORIS workspace records and uploaded files for this user, including finance, trading, learning, and journal data. It does not delete the Supabase sign-in account. This cannot be undone."
         confirmLabel="Purge & Sign Out"
         destructive
         busy={deleting}

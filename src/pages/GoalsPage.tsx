@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { deleteField } from 'firebase/firestore';
+import { deleteField } from '../lib/firestore';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Plus, SlidersHorizontal, Trash2, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';

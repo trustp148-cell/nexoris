@@ -53,7 +53,7 @@ export function getHealthSnapshot(uploadRoot: string) {
     startedAt: serverStartedAt,
     uptimeSeconds: Math.floor(process.uptime()),
     memoryRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
-    aiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    aiConfigured: Boolean(process.env.OPENAI_API_KEY),
     waafiConfigured: Boolean(
       process.env.WAAFIPAY_MERCHANT_UID &&
         process.env.WAAFIPAY_API_USER_ID &&

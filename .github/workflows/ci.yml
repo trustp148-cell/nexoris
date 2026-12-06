@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "improve/**"]
+    branches: [main, "improve/**", "migration/**"]
   pull_request:
     branches: [main]
 
@@ -15,15 +15,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          bun-version: latest
+          node-version: "22.18.0"
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: npm install
       - name: Type-check
-        run: bun run lint
+        run: npm run lint
       - name: Unit tests
-        run: bun run test
+        run: npm run test
       - name: Production build
-        run: bun run build
+        run: npm run build
