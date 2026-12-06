@@ -59,7 +59,7 @@ async function listCollection(ref: PathRef): Promise<any[]> {
   if (ref.kind !== 'collection' || !ref.collectionName) throw new Error('A collection reference is required.');
   const path = '/rest/v1/user_records?user_id=eq.' + encodeURIComponent(ref.uid) +
     '&collection_name=eq.' + encodeURIComponent(ref.collectionName) + '&select=*';
-  const rows = await supabaseRequest<any[]>(path, {}, accessToken());
+  const rows = await supabaseRequest<any[]>(path, {}, await accessToken());
   return (rows || []).map((row) => ({ id: row.record_id, ...(row.data || {}), ref: doc(null, 'users', ref.uid, ref.collectionName!, row.record_id) }));
 }
 function snapshotFor(ref: PathRef, row: any) {
@@ -113,7 +113,7 @@ export async function getDocs(ref: PathRef & { constraints?: Constraint[] }) {
   return { docs, size: docs.length, empty: docs.length === 0, forEach: (callback: (value: any) => void) => docs.forEach(callback) };
 }
 async function write(ref: PathRef, input: Record<string, any>, merge = false) {
-  const token = accessToken();
+  const token = await accessToken();
   const existing = merge || ref.special ? await fetchDocument(ref) : null;
   const base = existing?.data || {};
   const data = clean({ ...(merge ? base : {}), ...input });
@@ -157,7 +157,7 @@ export function onSnapshot(ref: PathRef & { constraints?: Constraint[] }, next: 
   let last = '';
   const refresh = async () => {
     try {
-      const result = ref.kind === 'collection' ? await getDocs(ref) : await getDoc(ref);
+      const result: any = ref.kind === 'collection' ? await getDocs(ref) : await getDoc(ref);
       const signature = JSON.stringify(ref.kind === 'collection' ? result.docs.map((d: any) => ({ id: d.id, data: d.data() })) : (result.exists() ? result.data() : null));
       if (!stopped && signature !== last) { last = signature; next(result); }
     } catch (err) { if (!stopped) error?.(err); }
