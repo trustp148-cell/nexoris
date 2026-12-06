@@ -36,6 +36,10 @@ export async function testFirestoreConnection(): Promise<boolean> {
 export function onAuthStateChanged(_auth: unknown, callback: (user: SupabaseUser | null) => void) {
   return onSupabaseAuthStateChanged(callback);
 }
+export async function isGoogleProviderEnabled(): Promise<boolean> {
+  const settings = await supabaseRequest<any>('/auth/v1/settings');
+  return settings?.external?.google === true;
+}
 export async function signInWithGoogle() {
   return supabaseAuth.signInWithGoogle();
 }
