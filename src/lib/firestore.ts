@@ -144,7 +144,7 @@ export async function updateDoc(ref: PathRef, patch: Record<string, any>) {
   return write(ref, patch, true);
 }
 export async function deleteDoc(ref: PathRef) {
-  const token = accessToken();
+  const token = await accessToken();
   const table = tableFor(ref);
   const query = ref.special
     ? '?user_id=eq.' + encodeURIComponent(ref.uid)
