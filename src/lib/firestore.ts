@@ -175,11 +175,45 @@ export function onSnapshot(ref: PathRef & { constraints?: Constraint[] }, next: 
 function notifyListeners() { listeners.forEach((fn) => fn()); }
 
 export function writeBatch(_db: unknown) {
-  const operations: Array<() => Promise<unknown>> = [];
+  const operations: Array<{ kind: 'set' | 'update' | 'delete'; ref: PathRef; data?: Record<string, any>; merge?: boolean }> = [];
   return {
-    set(ref: PathRef, data: Record<string, any>, options?: { merge?: boolean }) { operations.push(() => setDoc(ref, data, options)); },
-    update(ref: PathRef, data: Record<string, any>) { operations.push(() => updateDoc(ref, data)); },
-    delete(ref: PathRef) { operations.push(() => deleteDoc(ref)); },
-    async commit() { for (const operation of operations) await operation(); },
+    set(ref: PathRef, data: Record<string, any>, options?: { merge?: boolean }) {
+      operations.push({ kind: 'set', ref, data, merge: Boolean(options?.merge) });
+    },
+    update(ref: PathRef, data: Record<string, any>) {
+      operations.push({ kind: 'update', ref, data });
+    },
+    delete(ref: PathRef) {
+      operations.push({ kind: 'delete', ref });
+    },
+    async commit() {
+      const token = await accessToken();
+      const payload: Array<Record<string, unknown>> = [];
+      for (const operation of operations) {
+        const { ref } = operation;
+        if (ref.special || !ref.collectionName || !ref.recordId) {
+          throw new Error('Atomic batches support user collection records only.');
+        }
+        if (operation.kind === 'delete') {
+          payload.push({ kind: 'delete', collectionName: ref.collectionName, recordId: ref.recordId });
+          continue;
+        }
+        let data = clean(operation.data || {});
+        let merge = Boolean(operation.merge);
+        if (operation.kind === 'update' || merge) {
+          const existing = await fetchDocument(ref);
+          if (!existing) throw new Error('Record not found.');
+          data = clean({ ...(existing.data || {}), ...(operation.data || {}) });
+          merge = false;
+        }
+        payload.push({ kind: 'set', collectionName: ref.collectionName, recordId: ref.recordId, data, merge });
+      }
+      if (payload.length === 0) return;
+      await supabaseRequest('/rest/v1/rpc/apply_user_record_batch', {
+        method: 'POST',
+        body: JSON.stringify({ p_operations: payload }),
+      }, token);
+      notifyListeners();
+    },
   };
 }
