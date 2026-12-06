@@ -61,21 +61,46 @@ function toUser(raw: any): SupabaseUser | null {
     },
   };
 }
-if (typeof window !== 'undefined') {
+function base64Url(bytes: Uint8Array) {
+  let binary = '';
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+}
+async function sha256(value: string) {
+  return base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
+}
+const authInitialization = (async () => {
+  if (typeof window === 'undefined') return;
   session = readStoredSession();
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  if (code) {
+    const verifier = sessionStorage.getItem('nexoris_supabase_code_verifier');
+    const expectedState = sessionStorage.getItem('nexoris_supabase_oauth_state');
+    const returnedState = params.get('state');
+    if (expectedState && returnedState && expectedState !== returnedState) {
+      throw new Error('Authentication state verification failed.');
+    }
+    if (verifier) {
+      const tokens = await supabaseRequest<any>('/auth/v1/token?grant_type=pkce', {
+        method: 'POST', body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
+      });
+      if (tokens?.access_token) saveSession({ ...tokens, expires_at: tokens.expires_at || Math.floor(Date.now() / 1000) + Number(tokens.expires_in || 3600) });
+    }
+    sessionStorage.removeItem('nexoris_supabase_code_verifier');
+    sessionStorage.removeItem('nexoris_supabase_oauth_state');
+    params.delete('code');
+    params.delete('state');
+    window.history.replaceState({}, document.title, window.location.pathname + (params.toString() ? '?' + params.toString() : ''));
+  }
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const accessToken = hash.get('access_token');
   if (accessToken) {
-    const rawUser = {
-      id: hash.get('user_id'),
-      email: hash.get('email'),
-      email_confirmed_at: hash.get('confirmed_at') || new Date().toISOString(),
-      user_metadata: {},
-    };
+    const rawUser = { id: hash.get('user_id'), email: hash.get('email'), email_confirmed_at: hash.get('confirmed_at') || new Date().toISOString(), user_metadata: {} };
     saveSession({ access_token: accessToken, refresh_token: hash.get('refresh_token') || undefined, expires_at: Math.floor(Date.now() / 1000) + Number(hash.get('expires_in') || 3600), user: rawUser });
     window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
   }
-}
+})();
 
 export async function supabaseRequest<T>(path: string, options: RequestInit = {}, accessToken?: string): Promise<T> {
   if (!isSupabaseConfigured) throw new Error('Supabase configuration is missing.');
@@ -105,9 +130,24 @@ export const supabaseAuth = {
     return result;
   },
   async signInWithGoogle() {
-    const redirect = typeof window !== 'undefined' ? window.location.origin : '';
-    const url = SUPABASE_URL + '/auth/v1/authorize?provider=google&flow_type=implicit&redirect_to=' + encodeURIComponent(redirect);
-    window.location.assign(url);
+    const redirect = window.location.origin;
+    const random = new Uint8Array(32);
+    crypto.getRandomValues(random);
+    const verifier = base64Url(random);
+    const stateBytes = new Uint8Array(24);
+    crypto.getRandomValues(stateBytes);
+    const state = base64Url(stateBytes);
+    sessionStorage.setItem('nexoris_supabase_code_verifier', verifier);
+    sessionStorage.setItem('nexoris_supabase_oauth_state', state);
+    const challenge = await sha256(verifier);
+    const params = new URLSearchParams({
+      provider: 'google',
+      redirect_to: redirect,
+      code_challenge: challenge,
+      code_challenge_method: 's256',
+      state,
+    });
+    window.location.assign(SUPABASE_URL + '/auth/v1/authorize?' + params.toString());
   },
   async signOut() {
     const current = session ?? readStoredSession();
@@ -125,12 +165,14 @@ export const supabaseAuth = {
 
 export function onSupabaseAuthStateChanged(callback: (user: SupabaseUser | null) => void) {
   authListeners.add(callback);
+  void authInitialization.then(() => {
   const current = session ?? readStoredSession();
   if (current?.access_token) {
     void supabaseRequest<any>('/auth/v1/user', {}, current.access_token)
       .then((user) => { if (authListeners.has(callback)) { session = { ...current, user }; callback(toUser(user)); } })
       .catch(() => { saveSession(null); });
   } else callback(null);
+  });
   return () => authListeners.delete(callback);
 }
 export function getSupabaseAccessToken(): string | null {
