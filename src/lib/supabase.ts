@@ -57,7 +57,7 @@ function toUser(raw: any): SupabaseUser | null {
         current = { ...refreshed, expires_at: refreshed.expires_at || Math.floor(Date.now() / 1000) + Number(refreshed.expires_in || 3600) };
         saveSession(current);
       }
-      return current.access_token;
+      return current!.access_token;
     },
   };
 }
@@ -179,7 +179,7 @@ export function onSupabaseAuthStateChanged(callback: (user: SupabaseUser | null)
       .catch((error) => { console.error('Supabase session restore failed:', error); if (authListeners.has(callback)) callback(null); });
   } else callback(null);
   }).catch((error) => { console.error('Supabase auth callback initialization failed:', error); if (authListeners.has(callback)) callback(null); });
-  return () => authListeners.delete(callback);
+  return () => { authListeners.delete(callback); };
 }
 export function getSupabaseAccessToken(): string | null {
   return (session ?? readStoredSession())?.access_token ?? null;
