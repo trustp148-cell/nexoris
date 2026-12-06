@@ -168,11 +168,14 @@ export function onSupabaseAuthStateChanged(callback: (user: SupabaseUser | null)
   void authInitialization.then(() => {
   const current = session ?? readStoredSession();
   if (current?.access_token) {
-    void supabaseRequest<any>('/auth/v1/user', {}, current.access_token)
+    const currentUser = toUser(current.user);
+    const tokenPromise = currentUser ? currentUser.getIdToken() : Promise.resolve(current.access_token);
+    void tokenPromise
+      .then((token) => supabaseRequest<any>('/auth/v1/user', {}, token))
       .then((user) => { if (authListeners.has(callback)) { session = { ...current, user }; callback(toUser(user)); } })
-      .catch(() => { saveSession(null); });
+      .catch((error) => { console.error('Supabase session restore failed:', error); if (authListeners.has(callback)) callback(null); });
   } else callback(null);
-  });
+  }).catch((error) => { console.error('Supabase auth callback initialization failed:', error); if (authListeners.has(callback)) callback(null); });
   return () => authListeners.delete(callback);
 }
 export function getSupabaseAccessToken(): string | null {
