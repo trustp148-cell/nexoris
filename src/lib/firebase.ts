@@ -48,9 +48,9 @@ export async function signInWithEmail(email: string, password: string) {
 export async function resetUserPassword(email: string) {
   return supabaseAuth.resetPassword(email, window.location.origin);
 }
-export async function resendVerificationEmail() {
-  const email = auth.currentUser?.email;
-  if (!email) throw new Error('No signed-in user.');
+export async function resendVerificationEmail(emailOverride?: string) {
+  const email = emailOverride || auth.currentUser?.email;
+  if (!email) throw new Error('Email address is required.');
   return supabaseAuth.resendVerificationEmail(email);
 }
 export async function signOutUser() {
