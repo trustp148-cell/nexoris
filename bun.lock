@@ -5,8 +5,6 @@
     "": {
       "name": "nexoris",
       "dependencies": {
-        "@firebase/eslint-plugin-security-rules": "^0.0.2",
-        "@google/genai": "^2.4.0",
         "@hookform/resolvers": "^7.0.10",
         "@tailwindcss/vite": "^4.3.3",
         "@tanstack/react-query": "^5.108.4",
@@ -17,8 +15,6 @@
         "dotenv": "^17.2.3",
         "eslint": "^10.16.0",
         "express": "^4.21.2",
-        "firebase": "^13.4.0",
-        "firebase-admin": "^14.5.1",
         "lucide-react": "^0.546.0",
         "motion": "^12.23.24",
         "multer": "^2.5.0",
