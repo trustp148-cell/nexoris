@@ -96,8 +96,16 @@ const authInitialization = (async () => {
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const accessToken = hash.get('access_token');
   if (accessToken) {
-    const rawUser = { id: hash.get('user_id'), email: hash.get('email'), email_confirmed_at: hash.get('confirmed_at') || new Date().toISOString(), user_metadata: {} };
-    saveSession({ access_token: accessToken, refresh_token: hash.get('refresh_token') || undefined, expires_at: Math.floor(Date.now() / 1000) + Number(hash.get('expires_in') || 3600), user: rawUser });
+    // Supabase's implicit email-confirmation redirect does not guarantee a user_id in the URL fragment.
+    // Resolve the authenticated user from Auth before publishing a session to the rest of the app.
+    const rawUser = await supabaseRequest<any>('/auth/v1/user', {}, accessToken);
+    if (!rawUser?.id) throw new Error('Supabase did not return a valid user for the confirmation session.');
+    saveSession({
+      access_token: accessToken,
+      refresh_token: hash.get('refresh_token') || undefined,
+      expires_at: Math.floor(Date.now() / 1000) + Number(hash.get('expires_in') || 3600),
+      user: rawUser,
+    });
     window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
   }
 })();
