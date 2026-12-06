@@ -25,7 +25,7 @@ export const AuthPage: React.FC = () => {
   };
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
 
-  const formatFirebaseError = (err: unknown) => {
+  const formatAuthError = (err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
     const normalized = msg.toLowerCase();
     if (normalized.includes('invalid login credentials') || normalized.includes('invalid_credentials')) return 'Invalid email or password.';
@@ -43,7 +43,7 @@ export const AuthPage: React.FC = () => {
     try {
       await signInWithGoogle();
     } catch (err) {
-      setError(formatFirebaseError(err));
+      setError(formatAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -67,7 +67,7 @@ export const AuthPage: React.FC = () => {
         setNotice('Password reset instructions have been sent to your email.');
       }
     } catch (err) {
-      setError(formatFirebaseError(err));
+      setError(formatAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -113,7 +113,7 @@ export const AuthPage: React.FC = () => {
                   await resendVerificationEmail();
                   setNotice('Verification email resent.');
                 } catch (err) {
-                  setError(formatFirebaseError(err));
+                  setError(formatAuthError(err));
                 }
               }}
               className="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
