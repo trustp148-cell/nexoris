@@ -63,7 +63,7 @@ export function registerFileRoutes(app: Express): void {
         const response = await fetch(url + '/storage/v1/object/' + BUCKET + '/' + objectPath.split('/').map(encodeURIComponent).join('/'), {
           method: 'POST',
           headers: { ...authHeaders(req), 'Content-Type': req.file.mimetype, 'x-upsert': 'false' },
-          body: req.file.buffer,
+          body: req.file.buffer as unknown as BodyInit,
           signal: AbortSignal.timeout(30000),
         });
         if (!response.ok) throw new Error('Supabase Storage upload failed (' + response.status + '): ' + (await response.text()).slice(0, 300));
