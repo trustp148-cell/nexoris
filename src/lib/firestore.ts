@@ -1,4 +1,4 @@
-import { getSupabaseAccessToken, supabaseRequest } from './supabase';
+import { supabaseAuthClient, supabaseRequest } from './supabase';
 
 type PathRef = { kind: 'collection' | 'document'; uid: string; collectionName?: string; recordId?: string; special?: 'workspace' | 'private' };
 type Constraint = { kind: 'orderBy' | 'limit' | 'where'; field?: string; direction?: 'asc' | 'desc'; count?: number; operator?: string; value?: unknown };
@@ -6,10 +6,10 @@ const DELETE_FIELD = '__NEXORIS_DELETE_FIELD__';
 const listeners = new Set<() => void>();
 let pollHandle: ReturnType<typeof setInterval> | null = null;
 
-function accessToken() {
-  const token = getSupabaseAccessToken();
-  if (!token) throw new Error('Authentication required.');
-  return token;
+async function accessToken() {
+  const user = supabaseAuthClient.currentUser;
+  if (!user) throw new Error('Authentication required.');
+  return user.getIdToken();
 }
 function makeRef(kind: 'collection' | 'document', parts: string[]): PathRef {
   if (parts[0] !== 'users' || !parts[1]) throw new Error('Unsupported NEXORIS data path.');
@@ -43,7 +43,7 @@ function tableFor(ref: PathRef) {
   return 'user_records';
 }
 async function fetchDocument(ref: PathRef): Promise<any | null> {
-  const token = accessToken();
+  const token = await accessToken();
   if (ref.special) {
     const rows = await supabaseRequest<any[]>('/rest/v1/' + tableFor(ref) + '?user_id=eq.' + encodeURIComponent(ref.uid) + '&select=*', {}, token);
     return rows?.[0] ?? null;
