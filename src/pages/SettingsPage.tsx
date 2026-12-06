@@ -118,6 +118,7 @@ export const SettingsPage: React.FC = () => {
 
   const importWorkspaceJson = async (file: File) => {
     if (!user) throw new Error('Sign in before importing workspace data.');
+    if (!window.confirm('Import this NEXORIS backup into the current account? Records with matching IDs will be replaced.')) return;
     setImporting(true);
     try {
       const bundle = JSON.parse(await file.text()) as {
