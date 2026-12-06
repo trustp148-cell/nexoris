@@ -18,6 +18,7 @@ export const AuthPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
 
   const cycleTheme = () => {
     const next = theme === 'light' ? 'dark' : theme === 'dark' ? 'system' : 'light';
@@ -39,6 +40,7 @@ export const AuthPage: React.FC = () => {
   const handleGoogle = async () => {
     setError(null);
     setNotice(null);
+    setVerificationEmail(null);
     setBusy(true);
     try {
       await signInWithGoogle();
@@ -56,9 +58,11 @@ export const AuthPage: React.FC = () => {
     setBusy(true);
     try {
       if (mode === 'signin') {
+        setVerificationEmail(null);
         await signInWithEmail(email.trim(), password);
       } else if (mode === 'signup') {
         await signUpWithEmail(email.trim(), password);
+        setVerificationEmail(email.trim());
         setNotice(
           'Account created. Please check your inbox and click the verification link before continuing.',
         );
@@ -73,7 +77,7 @@ export const AuthPage: React.FC = () => {
     }
   };
 
-  if (user && !user.emailVerified) {
+  if ((user && !user.emailVerified) || verificationEmail) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
         <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
@@ -85,7 +89,7 @@ export const AuthPage: React.FC = () => {
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400">
             NEXORIS requires email verification to protect your workspace. We sent a verification link
-            to <span className="font-medium text-slate-900 dark:text-slate-200">{user.email}</span>.
+            to <span className="font-medium text-slate-900 dark:text-slate-200">{user?.email || verificationEmail}</span>.
           </p>
           {notice && (
             <div className="text-xs rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 p-3">
@@ -110,7 +114,7 @@ export const AuthPage: React.FC = () => {
               onClick={async () => {
                 setError(null);
                 try {
-                  await resendVerificationEmail();
+                  await resendVerificationEmail(verificationEmail || user?.email || undefined);
                   setNotice('Verification email resent.');
                 } catch (err) {
                   setError(formatAuthError(err));
