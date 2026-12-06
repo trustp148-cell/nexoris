@@ -27,6 +27,7 @@ export function serverTimestamp() { return new Date().toISOString(); }
 export function deleteField() { return { [DELETE_FIELD]: true }; }
 
 function clean(value: any): any {
+  if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map(clean);
   if (!value || typeof value !== 'object') return value;
   if (value[DELETE_FIELD] === true) return value;
