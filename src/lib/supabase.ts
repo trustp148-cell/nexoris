@@ -151,8 +151,11 @@ export const supabaseAuth = {
   },
   async signOut() {
     const current = session ?? readStoredSession();
-    if (current?.access_token) await supabaseRequest<void>('/auth/v1/logout', { method: 'POST' }, current.access_token);
-    saveSession(null);
+    try {
+      if (current?.access_token) await supabaseRequest<void>('/auth/v1/logout', { method: 'POST' }, current.access_token);
+    } finally {
+      saveSession(null);
+    }
   },
   async resetPassword(email: string, redirectTo?: string) {
     const query = redirectTo ? '?redirect_to=' + encodeURIComponent(redirectTo) : '';
