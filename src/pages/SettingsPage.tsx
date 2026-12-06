@@ -364,7 +364,7 @@ export const SettingsPage: React.FC = () => {
         onClose={() => setDeleteConfirmOpen(false)}
         onConfirm={() => void handleDeleteWorkspace()}
         title="Delete All Workspace Data"
-        message="This permanently deletes all NEXORIS workspace records and uploaded files for this user, including finance, trading, learning, and journal data. It does not delete the Firebase sign-in account. This cannot be undone."
+        message="This permanently deletes all NEXORIS workspace records and uploaded files for this user, including finance, trading, learning, and journal data. It does not delete the Supabase sign-in account. This cannot be undone."
         confirmLabel="Purge & Sign Out"
         destructive
         busy={deleting}
