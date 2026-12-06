@@ -97,7 +97,7 @@ export function useUserCollection<T extends { id: string }>(
     const unsub = onSnapshot(
       q,
       (snap) => {
-        const rows = snap.docs.map((d) => ({ ...(d.data() as Omit<T, 'id'>), id: d.id }) as T);
+        const rows = snap.docs.map((d: any) => ({ ...(d.data() as Omit<T, 'id'>), id: d.id }) as T);
         setItems(rows);
         setLoading(false);
         setError(null);
