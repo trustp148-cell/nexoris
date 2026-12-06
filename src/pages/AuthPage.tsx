@@ -27,18 +27,12 @@ export const AuthPage: React.FC = () => {
 
   const formatFirebaseError = (err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('auth/operation-not-allowed')) {
-      return 'Email/Password sign-in is not yet enabled in Firebase Authentication Console. Enable Email/Password in Firebase Console -> Authentication -> Sign-in method, or use Google Sign-In.';
-    }
-    if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password')) {
-      return 'Invalid email or password.';
-    }
-    if (msg.includes('auth/email-already-in-use')) {
-      return 'An account with this email already exists.';
-    }
-    if (msg.includes('auth/weak-password')) {
-      return 'Password must be at least 6 characters.';
-    }
+    const normalized = msg.toLowerCase();
+    if (normalized.includes('invalid login credentials') || normalized.includes('invalid_credentials')) return 'Invalid email or password.';
+    if (normalized.includes('user already registered') || normalized.includes('user_already_exists')) return 'An account with this email already exists.';
+    if (normalized.includes('password should be at least') || normalized.includes('weak_password')) return 'Password must be at least 6 characters.';
+    if (normalized.includes('email not confirmed')) return 'Please verify your email address before signing in.';
+    if (normalized.includes('provider is not enabled') || normalized.includes('unsupported provider')) return 'This sign-in provider is not enabled in Supabase Auth settings yet.';
     return msg;
   };
 
