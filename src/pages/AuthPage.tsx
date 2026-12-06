@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Monitor, Moon, Sun, Shield, CheckCircle2, Mail } from 'lucide-react';
 import {
   resendVerificationEmail,
   resetUserPassword,
   signInWithEmail,
   signInWithGoogle,
+  isGoogleProviderEnabled,
   signOutUser,
   signUpWithEmail,
 } from '../lib/firebase';
@@ -16,6 +17,7 @@ export const AuthPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
@@ -25,6 +27,14 @@ export const AuthPage: React.FC = () => {
     void setThemeLocal(next);
   };
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
+
+  useEffect(() => {
+    let active = true;
+    void isGoogleProviderEnabled()
+      .then((enabled) => { if (active) setGoogleEnabled(enabled); })
+      .catch(() => { if (active) setGoogleEnabled(false); });
+    return () => { active = false; };
+  }, []);
 
   const formatAuthError = (err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
@@ -216,11 +226,11 @@ export const AuthPage: React.FC = () => {
 
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || !googleEnabled}
               onClick={() => void handleGoogle()}
               className="w-full py-2.5 px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-sm font-medium flex items-center justify-center gap-2"
             >
-              <span>Continue with Google</span>
+              <span>{googleEnabled ? 'Continue with Google' : 'Google sign-in setup required'}</span>
             </button>
 
             <div className="relative flex items-center justify-center">
