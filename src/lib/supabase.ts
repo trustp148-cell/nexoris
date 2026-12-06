@@ -50,8 +50,13 @@ function toUser(raw: any): SupabaseUser | null {
     displayName: raw.user_metadata?.full_name || raw.user_metadata?.name || '',
     photoURL: raw.user_metadata?.avatar_url || raw.user_metadata?.picture || null,
     getIdToken: async () => {
-      const current = session ?? readStoredSession();
+      let current = session ?? readStoredSession();
       if (!current?.access_token) throw new Error('Authentication session expired.');
+      if (current.expires_at && current.expires_at * 1000 < Date.now() + 60000 && current.refresh_token) {
+        const refreshed = await supabaseRequest<any>('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: current.refresh_token }) });
+        current = { ...refreshed, expires_at: refreshed.expires_at || Math.floor(Date.now() / 1000) + Number(refreshed.expires_in || 3600) };
+        saveSession(current);
+      }
       return current.access_token;
     },
   };
@@ -67,7 +72,7 @@ if (typeof window !== 'undefined') {
       email_confirmed_at: hash.get('confirmed_at') || new Date().toISOString(),
       user_metadata: {},
     };
-    saveSession({ access_token: accessToken, refresh_token: hash.get('refresh_token') || undefined, user: rawUser });
+    saveSession({ access_token: accessToken, refresh_token: hash.get('refresh_token') || undefined, expires_at: Math.floor(Date.now() / 1000) + Number(hash.get('expires_in') || 3600), user: rawUser });
     window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
   }
 }
@@ -96,7 +101,7 @@ export const supabaseAuth = {
   },
   async signIn(email: string, password: string) {
     const result = await supabaseRequest<any>('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
-    if (result?.access_token) saveSession(result);
+    if (result?.access_token) saveSession({ ...result, expires_at: result.expires_at || Math.floor(Date.now() / 1000) + Number(result.expires_in || 3600) });
     return result;
   },
   async signInWithGoogle() {
