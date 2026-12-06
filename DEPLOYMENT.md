@@ -18,10 +18,11 @@ Set the following environment variables on your server runtime (never expose sec
 - Enable Email authentication in Supabase Auth. Configure Google OAuth credentials in Supabase Auth if Google sign-in is required.
 - Keep OpenAI API credentials server-side only.
 
-## 3. Legacy Firebase Prerequisites (migration reference only)
-- **Google Sign-In**: Enabled via `firebase-applet-config.json` project (`ai-studio-applet-webapp-a616d`).
-- **Email/Password Sign-In**: If `auth/operation-not-allowed` appears when testing Email/Password sign-up, enable the **Email/Password** provider in Firebase Console -> Authentication -> Sign-in method.
-- **Firestore Rules**: Deployed from `firestore.rules` with `email_verified == true` enforcement and tenant isolation under `/users/{userId}/...`.
+## 3. Supabase Auth Configuration
+- Enable Email authentication in Supabase Dashboard -> Authentication -> Providers.
+- If Google sign-in is required, configure the Google OAuth client ID and secret in Supabase Auth, and add the deployed app URL to the allowed redirect URLs.
+- Configure the Supabase Site URL and email confirmation redirect destinations before production sign-up testing.
+- The application stores per-user workspace data in the RLS-protected `user_records`, `user_workspaces`, and `user_private_profiles` tables. Private uploads use the `nexoris-user-files` Storage bucket.
 
 ## 4. Web & PWA Build
 ```bash
@@ -50,4 +51,4 @@ npx cap sync
 *(Android `.apk`/`.aab` requires Android SDK/Gradle and iOS `.ipa` requires macOS/Xcode.)*
 
 
-> Migration note: this branch is an in-progress Firebase-to-Supabase conversion. The Supabase schema and OpenAI server integration are being added alongside the legacy Firebase paths. Do not deploy this branch as a fully migrated production build until Auth, all Firestore data paths, file storage, and the remaining server routes have been migrated and the CI checks pass.
+> Migration note: this branch is an in-progress Firebase-to-Supabase conversion. Supabase Auth, the per-user data adapter, private Storage routes, and the OpenAI server endpoint have been migrated on this branch. Existing Firebase configuration/dependencies are retained temporarily for rollback safety. Run lint, tests, build, and end-to-end account/data/file/AI checks before deploying. Existing Firebase user data must be exported and mapped to new Supabase user IDs before switching any existing account.
