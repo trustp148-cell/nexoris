@@ -70,6 +70,7 @@ export const SettingsPage: React.FC = () => {
   const [msg, setMsg] = useState<string | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,6 +114,55 @@ export const SettingsPage: React.FC = () => {
     a.download = `nexoris-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+
+  const importWorkspaceJson = async (file: File) => {
+    if (!user) throw new Error('Sign in before importing workspace data.');
+    setImporting(true);
+    try {
+      const bundle = JSON.parse(await file.text()) as {
+        workspace?: Record<string, unknown>;
+        privateProfile?: Record<string, unknown>;
+        collections?: Record<string, Array<Record<string, unknown>>>;
+      };
+      if (!bundle || !bundle.collections || typeof bundle.collections !== 'object') {
+        throw new Error('This is not a valid NEXORIS workspace export.');
+      }
+      const normalize = (value: any): any => {
+        if (Array.isArray(value)) return value.map(normalize);
+        if (!value || typeof value !== 'object') return value;
+        if (typeof value.seconds === 'number' && Object.keys(value).every((key) => key === 'seconds' || key === 'nanoseconds')) {
+          return new Date(value.seconds * 1000 + Math.floor((value.nanoseconds || 0) / 1_000_000)).toISOString();
+        }
+        const output: Record<string, unknown> = {};
+        for (const [key, child] of Object.entries(value)) output[key] = normalize(child);
+        return output;
+      };
+      if (bundle.workspace) await updateWorkspace({ ...normalize(bundle.workspace), userId: user.uid } as any);
+      if (bundle.privateProfile) await updatePrivateProfile({ ...normalize(bundle.privateProfile), userId: user.uid } as any);
+
+      let importedCount = 0;
+      for (const colName of EXPORT_COLLECTIONS) {
+        const records = bundle.collections[colName];
+        if (!Array.isArray(records) || records.length === 0) continue;
+        for (let offset = 0; offset < records.length; offset += 200) {
+          const batch = writeBatch(db);
+          for (const record of records.slice(offset, offset + 200)) {
+            const id = typeof record?.id === 'string' ? record.id : '';
+            if (!id) continue;
+            const data = normalize(record);
+            delete data.id;
+            delete data.userId;
+            batch.set(doc(db, 'users', user.uid, colName, id), { ...data, userId: user.uid });
+            importedCount += 1;
+          }
+          await batch.commit();
+        }
+      }
+      setMsg('Workspace import completed: ' + importedCount + ' records restored. Check file attachments separately if they were stored outside the JSON export.');
+    } finally {
+      setImporting(false);
+    }
   };
 
   const exportTasksCsv = async () => {
@@ -340,6 +390,20 @@ export const SettingsPage: React.FC = () => {
             <Download className="w-3.5 h-3.5" />
             Export Full Workspace (JSON)
           </button>
+          <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            {importing ? 'Importing...' : 'Import Workspace (JSON)'}
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              disabled={importing}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void importWorkspaceJson(file).catch((err) => setMsg(err instanceof Error ? err.message : 'Workspace import failed.')).finally(() => { event.target.value = ''; });
+              }}
+            />
+          </label>
           <button
             type="button"
             onClick={() => void exportTasksCsv().catch((err) => setMsg(err instanceof Error ? err.message : 'Task export failed.'))}
