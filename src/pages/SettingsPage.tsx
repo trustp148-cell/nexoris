@@ -281,7 +281,7 @@ export const SettingsPage: React.FC = () => {
             >
               <option value="gpt-4.1-mini">GPT-4.1 mini (Default)</option>
               <option value="gpt-4.1">GPT-4.1</option>
-              <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite</option>
+              <option value="gpt-4o-mini">GPT-4o mini</option>
             </select>
           </div>
         </div>
