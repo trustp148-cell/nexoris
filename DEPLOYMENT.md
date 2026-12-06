@@ -2,23 +2,22 @@
 
 ## 1. Environment Variables
 Set the following environment variables on your server runtime (never expose secrets in `VITE_*` client vars):
-- `OPENAI_API_KEY`: Google Gemini API key for the AI Life & Fitness Coach (`/api/ai/coach`).
+- `OPENAI_API_KEY`: OpenAI API key for the AI Life & Fitness Coach (`/api/ai/coach`); server-side only.
+- `OPENAI_MODEL`: Optional model override (`gpt-4.1-mini`, `gpt-4.1`, or `gpt-4o-mini`).
+- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`: Server-side Supabase project URL and publishable key.
 - `APP_URL`: Public origin URL of the hosted web application.
 - `ENCRYPTION_MASTER_KEY`: **Required before exchange connections are enabled.** Generate a stable 32-byte key with `openssl rand -hex 32` and store it in the server secret manager. Never commit it, expose it as a `VITE_*` variable, or rotate it without first migrating/reconnecting encrypted exchange credentials. Keep the same key across restarts and deployments.
 - `WAAFIPAY_MERCHANT_UID`, `WAAFIPAY_API_USER_ID`, `WAAFIPAY_API_KEY` (optional): Required only when official WaafiPay merchant API onboarding is approved.
 
 ### Required production checks
 - Run on Node.js `>=22.18.0` (or use the supported Bun runtime) for the Vite 8 / TypeScript server toolchain.
-- Persist `storage/uploads` on durable private storage; the built-in local-disk vault is not suitable for ephemeral serverless instances or horizontally scaled replicas.
-- Back up Firestore and the upload directory together. The application currently stores file bytes on the server filesystem and metadata/references in Firestore.
+- User records and private uploads are stored in Supabase with per-user row-level and object-level security policies.
+- Back up the Supabase database and Storage bucket regularly.
 - Configure HTTPS at the edge and restrict access to server secrets to the runtime identity only.
 
-## 2. Supabase Prerequisites
-- Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the frontend build.
-- Enable Email authentication in Supabase Auth. Configure Google OAuth credentials in Supabase Auth if Google sign-in is required.
-- Keep OpenAI API credentials server-side only.
-
-## 3. Supabase Auth Configuration
+## 2. Supabase Auth and Frontend Configuration
+- Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the frontend build; the publishable key is intended for browser use with RLS enabled.
+- Enable Email authentication in Supabase Dashboard -> Authentication -> Providers.
 - Enable Email authentication in Supabase Dashboard -> Authentication -> Providers.
 - If Google sign-in is required, configure the Google OAuth client ID and secret in Supabase Auth, and add the deployed app URL to the allowed redirect URLs.
 - Configure the Supabase Site URL and email confirmation redirect destinations before production sign-up testing.
